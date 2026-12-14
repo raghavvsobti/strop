@@ -1,0 +1,19 @@
+{
+  "name": "strop",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.11" },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:migrate": "pnpm --filter @strop/api db:migrate",
+    "db:seed": "pnpm --filter @strop/api db:seed",
+    "dev:api": "pnpm --filter @strop/api dev",
+    "dev:app": "pnpm --filter @strop/mobile start"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14",
+    "typescript": "~5.9.3"
+  }
+}
