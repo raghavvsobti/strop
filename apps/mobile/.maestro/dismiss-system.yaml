@@ -1,0 +1,8 @@
+appId: app.strop.mobile
+name: Close a system "isn't responding" box on a slow test emulator
+---
+- runFlow:
+    when:
+      visible: ".*isn't responding.*"
+    commands:
+      - tapOn: "Wait"

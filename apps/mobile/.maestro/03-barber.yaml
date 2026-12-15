@@ -3,6 +3,7 @@ name: Barber signs in and sees his chair and earnings
 ---
 - launchApp:
     clearState: true
+- runFlow: dismiss-system.yaml
 - extendedWaitUntil:
     visible:
       id: "staff-sign-in"

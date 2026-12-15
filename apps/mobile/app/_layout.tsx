@@ -41,7 +41,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEMES.ink.ground } }} />
+          <Stack screenOptions={{ headerShown: false, statusBarStyle: "light", contentStyle: { backgroundColor: THEMES.ink.ground } }} />
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

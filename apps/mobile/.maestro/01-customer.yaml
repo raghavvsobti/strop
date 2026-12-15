@@ -3,6 +3,7 @@ name: Customer books a cut and gets a confirmation
 ---
 - launchApp:
     clearState: true
+- runFlow: dismiss-system.yaml
 - runScript: scripts/pick-day.js
 - extendedWaitUntil:
     visible:

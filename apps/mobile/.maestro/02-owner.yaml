@@ -3,6 +3,7 @@ name: Owner signs in and sees the calendar and barbers
 ---
 - launchApp:
     clearState: true
+- runFlow: dismiss-system.yaml
 - extendedWaitUntil:
     visible:
       id: "staff-sign-in"

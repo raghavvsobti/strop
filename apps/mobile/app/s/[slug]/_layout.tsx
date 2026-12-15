@@ -34,7 +34,7 @@ export default function SalonLayout() {
   return (
     <ThemeProvider theme={theme}>
       <DraftProvider>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.ground }, animation: "slide_from_right" }} />
+        <Stack screenOptions={{ headerShown: false, statusBarStyle: theme.dark ? "light" : "dark", contentStyle: { backgroundColor: theme.ground }, animation: "slide_from_right" }} />
       </DraftProvider>
     </ThemeProvider>
   );
