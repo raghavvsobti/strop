@@ -1,5 +1,5 @@
 import { useWindowDimensions } from "react-native";
-import Svg, { Defs, G, Line, Pattern, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Defs, G, Line, Path, Pattern, Rect, Text as SvgText } from "react-native-svg";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS } from "../theme/tokens";
 
@@ -16,8 +16,8 @@ export function Bars({ rows, format, maxWidth = 900, id = "bars" }: { rows: { la
   return (
     <Svg width={w} height={rows.length * rowH} accessibilityLabel={rows.map((r) => `${r.label} ${format(r.value)}`).join(", ")}>
       <Defs>
-        <Pattern id={`${id}-hatch`} patternUnits="userSpaceOnUse" width={5} height={5} patternTransform="rotate(45)">
-          <Line x1={0} y1={0} x2={0} y2={5} stroke={t.accent} strokeWidth={1.6} />
+        <Pattern id={`${id}-hatch`} patternUnits="userSpaceOnUse" width={5} height={5}>
+          <Path d="M0 5 L5 0 M-1.25 1.25 L1.25 -1.25 M3.75 6.25 L6.25 3.75" stroke={t.accent} strokeWidth={1.4} />
         </Pattern>
       </Defs>
       {rows.map((r, i) => {

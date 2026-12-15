@@ -15,7 +15,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import Svg, { Defs, Line, Pattern, Rect } from "react-native-svg";
+import Svg, { Defs, Line, Path, Pattern, Rect } from "react-native-svg";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSpring, withTiming } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeProvider";
@@ -278,8 +278,9 @@ export function Hatch({ width, height, color, id = "h" }: { width: number | `${n
   return (
     <Svg width={width} height={height} style={{ position: "absolute" }} pointerEvents="none">
       <Defs>
-        <Pattern id={id} patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)">
-          <Line x1={0} y1={0} x2={0} y2={6} stroke={color ?? t.line} strokeWidth={1.5} />
+        {/* Diagonal drawn into the tile: rotated patterns render as dots on iOS. */}
+        <Pattern id={id} patternUnits="userSpaceOnUse" width={6} height={6}>
+          <Path d="M0 6 L6 0 M-1.5 1.5 L1.5 -1.5 M4.5 7.5 L7.5 4.5" stroke={color ?? t.line} strokeWidth={1.4} />
         </Pattern>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />

@@ -24,14 +24,14 @@ function Card({ c, median, currency }: { c: Scorecard; median: { ratingCut: numb
   const t = useTheme();
   const ratings = [["Cut", c.ratingCut, median.ratingCut], ["Beard", c.ratingBeard, median.ratingBeard], ["Service", c.ratingService, median.ratingService]] as const;
   return (
-    <View testID={`card-${c.name}`} style={{ flexGrow: 1, flexBasis: 420, maxWidth: 592, borderWidth: 1, borderColor: t.line, borderRadius: RADIUS.card, padding: SPACE(2.5), gap: SPACE(1.5), backgroundColor: t.surface }}>
+    <View testID={`card-${c.name}`} style={{ flexGrow: 1, flexBasis: 300, minWidth: 0, maxWidth: 592, borderWidth: 1, borderColor: t.line, borderRadius: RADIUS.card, padding: SPACE(2.5), gap: SPACE(1.5), backgroundColor: t.surface }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE(1.5) }}>
         <LineAvatar id={c.staffId} name={c.name} size={44} />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Body size={18} weight="semi">{c.name}</Body>
           <Body size={13} tone="muted">{c.visits} visits · {c.reviews} reviews</Body>
         </View>
-        <Mono size={20}>{money(c.incomeMinor, currency)}</Mono>
+        <Mono size={20} numberOfLines={1}>{money(c.incomeMinor, currency)}</Mono>
       </View>
       {ratings.map(([label, v, m]) => (
         <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: SPACE(1.5) }}>

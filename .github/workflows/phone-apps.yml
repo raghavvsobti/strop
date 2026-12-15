@@ -115,7 +115,7 @@ jobs:
           EXPO_PUBLIC_SERVER_SETTING: "1"
         run: |
           npx expo prebuild --platform android --no-install
-          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --no-daemon
+          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/strop.apk"
       - uses: actions/upload-artifact@v4
         with: { name: strop-apk, path: strop.apk }
