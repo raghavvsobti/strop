@@ -5,9 +5,13 @@ name: Barber signs in and sees his chair and earnings
     clearState: true
 - runFlow: dismiss-system.yaml
 - extendedWaitUntil:
+    visible: "Book your barber, or run your chair."
+    timeout: 60000
+- runFlow: sign-out.yaml
+- extendedWaitUntil:
     visible:
       id: "staff-sign-in"
-    timeout: 60000
+    timeout: 20000
 - tapOn:
     id: "staff-sign-in"
 - runFlow:

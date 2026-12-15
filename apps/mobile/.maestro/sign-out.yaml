@@ -1,0 +1,8 @@
+appId: app.strop.mobile
+name: Start signed out (an iPhone keeps keychain sign-ins even after app data is cleared)
+---
+- runFlow:
+    when:
+      visible: "Sign out"
+    commands:
+      - tapOn: "Sign out"
