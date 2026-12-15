@@ -9,3 +9,9 @@ web-build/
 !.env.example
 coverage/
 tools/e2e/shots/
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.maestro/out/
+apps/mobile/build/
+apps/mobile/Payload/
+phone-shots/

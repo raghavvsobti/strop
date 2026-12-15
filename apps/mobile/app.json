@@ -4,16 +4,36 @@
     "slug": "strop",
     "scheme": "strop",
     "version": "0.1.0",
-    "orientation": "default",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0E0E0C",
     "newArchEnabled": true,
-    "ios": { "supportsTablet": true, "bundleIdentifier": "app.strop.mobile" },
-    "android": { "package": "app.strop.mobile" },
-    "web": { "bundler": "metro", "output": "single" },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.strop.mobile",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "app.strop.mobile",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0E0E0C"
+      }
+    },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-font",
+      [
+        "expo-splash-screen",
+        { "image": "./assets/splash-icon.png", "imageWidth": 220, "resizeMode": "contain", "backgroundColor": "#0E0E0C" }
+      ],
       ["expo-location", { "locationWhenInUsePermission": "Strop uses your location to find barbers who visit your address." }]
     ],
     "experiments": { "typedRoutes": false }

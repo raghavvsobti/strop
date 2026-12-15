@@ -1,0 +1,34 @@
+appId: app.strop.mobile
+name: Barber signs in and sees his chair and earnings
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "staff-sign-in"
+    timeout: 60000
+- tapOn:
+    id: "staff-sign-in"
+- runFlow:
+    file: sign-in.yaml
+    env:
+      PHONE: "+15550100011"
+      NAME: "Idris"
+- extendedWaitUntil:
+    visible:
+      id: "account-halden"
+    timeout: 30000
+- tapOn:
+    id: "account-halden"
+- extendedWaitUntil:
+    visible:
+      id: "tab-earnings"
+    timeout: 30000
+- takeScreenshot: phone-10-barber-chair
+- tapOn:
+    id: "tab-earnings"
+- extendedWaitUntil:
+    visible:
+      id: "earned-total"
+    timeout: 30000
+- takeScreenshot: phone-11-barber-earnings

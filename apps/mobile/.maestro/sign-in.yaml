@@ -1,0 +1,36 @@
+appId: app.strop.mobile
+name: Sign in with a one-time code
+---
+- extendedWaitUntil:
+    visible:
+      id: "phone"
+    timeout: 20000
+- tapOn:
+    id: "phone"
+- eraseText: 12
+- inputText: ${PHONE}
+- tapOn:
+    id: "name"
+- inputText: ${NAME}
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: "send-code"
+- extendedWaitUntil:
+    visible:
+      text: "Development build: your code is.*"
+    timeout: 20000
+- copyTextFrom:
+    text: "Development build: your code is.*"
+- evalScript: ${output.code = maestro.copiedText.match(/\d{6}/)[0]}
+- tapOn:
+    id: "code"
+- inputText: ${output.code}
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: "verify-code"
+- extendedWaitUntil:
+    notVisible:
+      id: "verify-code"
+    timeout: 20000

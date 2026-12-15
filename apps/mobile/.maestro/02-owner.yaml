@@ -1,0 +1,34 @@
+appId: app.strop.mobile
+name: Owner signs in and sees the calendar and barbers
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "staff-sign-in"
+    timeout: 60000
+- tapOn:
+    id: "staff-sign-in"
+- runFlow:
+    file: sign-in.yaml
+    env:
+      PHONE: "+15550100001"
+      NAME: "Maya Halden"
+- extendedWaitUntil:
+    visible:
+      id: "account-halden"
+    timeout: 30000
+- tapOn:
+    id: "account-halden"
+- extendedWaitUntil:
+    visible:
+      id: "admin-walk-in"
+    timeout: 30000
+- takeScreenshot: phone-08-owner-calendar
+- tapOn:
+    id: "nav-barbers"
+- extendedWaitUntil:
+    visible:
+      id: "card-Idris"
+    timeout: 30000
+- takeScreenshot: phone-09-owner-barbers

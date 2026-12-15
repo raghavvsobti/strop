@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { type ReactNode, useEffect } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -73,8 +74,9 @@ export function Screen({
   const inner = <View style={{ padding: padded ? SPACE(3) : 0, gap: SPACE(3), maxWidth, width: "100%", alignSelf: "center" }}>{children}</View>;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.ground }} edges={["top", "left", "right"]}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {scroll ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: SPACE(footer ? 3 : 6) }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ flex: 1 }} keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: SPACE(footer ? 3 : 6) }} keyboardShouldPersistTaps="handled">
           {inner}
         </ScrollView>
       ) : (
@@ -85,6 +87,7 @@ export function Screen({
           <View style={{ maxWidth: maxWidth - SPACE(6), width: "100%", alignSelf: "center", gap: SPACE(1) }}>{footer}</View>
         </View>
       )}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

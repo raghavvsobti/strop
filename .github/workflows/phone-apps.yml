@@ -1,0 +1,230 @@
+name: Phone apps
+
+# Builds and tests the Android APK and the iPhone IPA. It never runs on an ordinary push.
+# Start it one of two ways:
+#   1. GitHub: Actions, Phone apps, Run workflow (pick android, ios or both).
+#   2. A push to main whose commit message contains [apk], [ipa] or [apps].
+# Each build is installed on an emulator or simulator and driven through the main journeys
+# against a real backend on the runner. Only then is the installable file published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which phones
+        type: choice
+        options: [android, ios, both]
+        default: android
+      api_url:
+        description: Backend address baked into the app (optional; it can be changed inside test builds)
+        required: false
+        default: ""
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phone-apps-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PNPM_VERSION: 10.28.0
+  NODE_VERSION: 22
+  API_URL_FOR_APP: ${{ inputs.api_url || vars.API_URL || '' }}
+
+jobs:
+  android:
+    name: Android APK
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.platform == 'android' || inputs.platform == 'both')) ||
+      (github.event_name == 'push' && (contains(github.event.head_commit.message, '[apk]') || contains(github.event.head_commit.message, '[apps]')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install and build shared code
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @strop/domain build
+          pnpm --filter @strop/api build
+      - name: Start a backend with demo data
+        env: { DB_ADMIN: "postgresql://postgres:postgres@localhost:5432/postgres" }
+        run: tools/mobile/start-backend.sh
+
+      - name: Build the test APK
+        working-directory: apps/mobile
+        env:
+          CI: "1"
+          STROP_ALLOW_HTTP: "1"
+          EXPO_PUBLIC_API_URL: http://localhost:4000
+          EXPO_PUBLIC_SERVER_SETTING: "1"
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64,arm64-v8a --no-daemon
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Test on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: adb reverse tcp:4000 tcp:4000 && tools/mobile/android-e2e.sh
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: android-screenshots, path: phone-shots/android, if-no-files-found: ignore }
+      - name: Backend log
+        if: failure()
+        run: cat /tmp/strop-api.log || true
+
+      - name: Build the installable APK
+        working-directory: apps/mobile
+        env:
+          CI: "1"
+          STROP_BUILD_NUMBER: ${{ github.run_number }}
+          EXPO_PUBLIC_API_URL: ${{ env.API_URL_FOR_APP }}
+          EXPO_PUBLIC_SERVER_SETTING: "1"
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/strop.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: strop-apk, path: strop.apk }
+      - name: Publish the download link
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete android-latest --cleanup-tag --yes 2>/dev/null || true
+          gh release create android-latest strop.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Strop for Android, test build ${{ github.run_number }}" \
+            --notes "Test build from ${GITHUB_SHA::7}. Backend: ${API_URL_FOR_APP:-not set, enter it on the first screen under Change server}. Open this page on an Android phone and tap strop.apk to install."
+
+  ios-test:
+    name: iPhone simulator test
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.platform == 'ios' || inputs.platform == 'both')) ||
+      (github.event_name == 'push' && (contains(github.event.head_commit.message, '[ipa]') || contains(github.event.head_commit.message, '[apps]')))
+    runs-on: macos-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Start PostgreSQL
+        run: |
+          brew install postgresql@16
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+          brew services start postgresql@16
+          for i in $(seq 1 30); do "$(brew --prefix postgresql@16)/bin/pg_isready" -h localhost && break; sleep 1; done
+      - name: Install and build shared code
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @strop/domain build
+          pnpm --filter @strop/api build
+      - name: Start a backend with demo data
+        run: DB_ADMIN="postgresql://$(whoami)@localhost:5432/postgres" tools/mobile/start-backend.sh
+      - name: Build for the simulator
+        working-directory: apps/mobile
+        env:
+          CI: "1"
+          EXPO_PUBLIC_API_URL: http://localhost:4000
+          EXPO_PUBLIC_SERVER_SETTING: "1"
+        run: |
+          npx expo prebuild --platform ios
+          xcodebuild -workspace ios/Strop.xcworkspace -scheme Strop -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Start an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devs = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds if d["name"].startswith("iPhone")]
+          pro = [d for d in devs if "Pro" not in d["name"] and "Plus" not in d["name"]] or devs
+          print(pro[-1]["udid"])')
+          echo "Using $(xcrun simctl list devices | grep "$udid")"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" apps/mobile/build/Build/Products/Release-iphonesimulator/Strop.app
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Test on the iPhone simulator
+        run: tools/mobile/run-maestro.sh "$GITHUB_WORKSPACE/phone-shots/ios"
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ios-screenshots, path: phone-shots/ios, if-no-files-found: ignore }
+      - name: Backend log
+        if: failure()
+        run: cat /tmp/strop-api.log || true
+
+  ios-ipa:
+    name: iPhone IPA
+    needs: ios-test
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile && pnpm --filter @strop/domain build
+      - name: Build for iPhones (unsigned)
+        working-directory: apps/mobile
+        env:
+          CI: "1"
+          STROP_BUILD_NUMBER: ${{ github.run_number }}
+          EXPO_PUBLIC_API_URL: ${{ env.API_URL_FOR_APP }}
+          EXPO_PUBLIC_SERVER_SETTING: "1"
+        run: |
+          npx expo prebuild --platform ios
+          xcodebuild -workspace ios/Strop.xcworkspace -scheme Strop -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Strop.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/Strop-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: strop-ipa, path: Strop-unsigned.ipa }
+      - name: Publish the download link
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete ios-latest --cleanup-tag --yes 2>/dev/null || true
+          gh release create ios-latest Strop-unsigned.ipa --target "$GITHUB_SHA" --prerelease \
+            --title "Strop for iPhone, unsigned build ${{ github.run_number }}" \
+            --notes "Unsigned test build from ${GITHUB_SHA::7}. An iPhone only installs it after it is signed: use Sideloadly or AltStore with your Apple ID, or build through EAS with an Apple Developer account. See DEPLOY.md."

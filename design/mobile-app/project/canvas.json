@@ -1,0 +1,163 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-14T18:46:01Z"
+ },
+ "title": "Strop mobile app",
+ "launch": {
+  "view": "canvas",
+  "page": "customer"
+ },
+ "pages": [
+  {
+   "id": "customer",
+   "name": "Customer"
+  },
+  {
+   "id": "barber",
+   "name": "Barber"
+  },
+  {
+   "id": "themes",
+   "name": "Themes"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home",
+   "page": "customer"
+  },
+  "Barber.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pick barber and service",
+   "page": "customer"
+  },
+  "Time.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pick time",
+   "page": "customer"
+  },
+  "Confirmed.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Booking confirmed",
+   "page": "customer"
+  },
+  "Review.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Review visit",
+   "page": "customer"
+  },
+  "BarberToday.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Today",
+   "page": "barber"
+  },
+  "Earnings.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Earnings and ratings",
+   "page": "barber"
+  },
+  "HomeChalk.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home, Chalk",
+   "page": "themes"
+  },
+  "HomeMoss.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home, Moss",
+   "page": "themes"
+  },
+  "HomeClay.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home, Clay",
+   "page": "themes"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Barber.dc.html",
+  "Time.dc.html",
+  "Confirmed.dc.html",
+  "Review.dc.html",
+  "BarberToday.dc.html",
+  "Earnings.dc.html",
+  "HomeChalk.dc.html",
+  "HomeMoss.dc.html",
+  "HomeClay.dc.html"
+ ],
+ "notes": {
+  "t-customer": {
+   "x": 0,
+   "y": -260,
+   "text": "Customer app",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "customer"
+  },
+  "t-barber": {
+   "x": 0,
+   "y": -260,
+   "text": "Barber app",
+   "kind": "title1",
+   "maxW": 860,
+   "page": "barber"
+  },
+  "t-themes": {
+   "x": 0,
+   "y": -260,
+   "text": "One app, four themes",
+   "kind": "title1",
+   "maxW": 1330,
+   "page": "themes"
+  },
+  "n-motion": {
+   "x": 2350,
+   "y": 0,
+   "w": 320,
+   "fill": "gray",
+   "page": "customer",
+   "text": "Motion. Springs, 180 to 320 ms, one overshoot at most. Pick time: the lines inside the chosen slot part around it on press. Confirmed: the field parts around 4:30, then the lines settle flat from the bottom up. Reduced motion: lines hold still, screens cross fade."
+  },
+  "n-tokens": {
+   "x": 1410,
+   "y": 0,
+   "w": 380,
+   "fill": "orange",
+   "page": "themes",
+   "text": "Theme tokens. Each salon picks a base theme, then sets its accent and logo.\n\nInk: ground #0E0E0C, surface #171714, raised #1F1F1B, ink #F2EFE6, muted #A09C90, line #2B2A25, accent #FF4B1F, onAccent #0E0E0C\n\nChalk: ground #F4F4F1, surface #FFFFFF, raised #EBEBE6, ink #111111, muted #5E5E58, line #D9D9D2, accent #1D3FFF, onAccent #FFFFFF\n\nMoss: ground #10201A, surface #162A22, raised #1D352B, ink #EDE8DA, muted #9DAE9F, line #274236, accent #D6A94A, onAccent #10201A\n\nClay: ground #EFE4DA, surface #F8F1EA, raised #E4D5C8, ink #2A1A14, muted #6E574B, line #D3C0B1, accent #A93D1B, onAccent #FFF7F0\n\nClay accent darkened from #B5421E to #A93D1B so accent text passes 4.5:1 on ground."
+  }
+ },
+ "designSystems": []
+}

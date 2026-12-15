@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand studio, Halden Barber Co.</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..700&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:inherit;text-underline-offset:3px}a:hover{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:'Geist Mono',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.disp{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif;font-stretch:80%;letter-spacing:-0.03em;font-weight:650;line-height:1.1;margin:0}
+.hatch{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 7px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;font-weight:500;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--ink);color:var(--ink)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.pri:hover{background:var(--ink);border-color:var(--ink);color:var(--ground)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{min-height:42px;padding:0 14px;border:0;background:var(--surface);cursor:pointer;font-size:14px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--ground)}
+.nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:4px;text-decoration:none;color:var(--muted);font-size:15px}
+.nav a:hover{color:var(--ink)}
+.nav a[aria-current="page"]{color:var(--ink);background:var(--raised)}
+.inp{min-height:44px;width:100%;border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:0 12px;font-size:15px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;font-weight:400}
+.t thead th{color:var(--muted);font-size:13px;font-weight:500}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.opt{display:flex;flex-direction:column;gap:10px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer;text-align:left}
+.opt[aria-pressed="true"]{border-color:var(--ink);outline:1px solid var(--ink)}
+.sw{width:44px;height:44px;border-radius:4px;border:1px solid var(--line);cursor:pointer;padding:0}
+.radio{display:flex;align-items:flex-start;gap:12px;padding:14px 0;border-top:1px solid var(--line);cursor:pointer}
+.radio input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--accent)}
+</style>
+</helmet>
+<div style="--ground:#F4F4F1;--surface:#FFFFFF;--raised:#EBEBE6;--ink:#111111;--muted:#5E5E58;--line:#D9D9D2;--hatch:#BDBDB5;--accent:#1D3FFF;--on-accent:#FFFFFF;min-height:100vh;display:flex;flex-wrap:wrap;background:var(--ground);color:var(--ink);font-family:'Instrument Sans',system-ui,sans-serif;font-size:15px;line-height:1.45">
+<nav aria-label="Console" style="flex:1 1 216px;padding:28px 16px 28px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;align-items:center;gap:12px;padding:0 4px"><span style="flex:none;display:block;width:36px;height:36px;border-radius:4px;background:var(--ink);color:var(--ground)"><svg width="100%" height="100%" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M4 6 C 12 6, 14 0.6, 18 0.6 S 26 6, 32 6"/><path d="M4 9 C 12 9, 14 5.0, 18 5.0 S 26 9, 32 9"/><path d="M4 12 C 12 12, 14 9.3, 18 9.3 S 26 12, 32 12"/><path d="M4 15 C 12 15, 14 13.7, 18 13.7 S 26 15, 32 15"/><path d="M4 18 C 12 18, 14 18.0, 18 18.0 S 26 18, 32 18"/><path d="M4 21 C 12 21, 14 22.4, 18 22.4 S 26 21, 32 21"/><path d="M4 24 C 12 24, 14 26.7, 18 26.7 S 26 24, 32 24"/><path d="M4 27 C 12 27, 14 31.1, 18 31.1 S 26 27, 32 27"/><path d="M4 30 C 12 30, 14 35.4, 18 35.4 S 26 30, 32 30"/></svg></span><div><div class="disp" style="font-size:19px">Halden Barber Co.</div><div class="mono" style="font-size:11px;color:var(--muted);margin-top:2px">Admin</div></div></div>
+<div class="nav" style="display:flex;flex-direction:column;gap:2px"><a href="Main.dc.html"><span class="mono" style="font-size:11px;width:18px">01</span>Calendar</a><a href="Income.dc.html"><span class="mono" style="font-size:11px;width:18px">02</span>Income</a><a href="Evaluation.dc.html"><span class="mono" style="font-size:11px;width:18px">03</span>Barbers</a><a href="Team.dc.html"><span class="mono" style="font-size:11px;width:18px">04</span>Team</a><a href="Brand.dc.html" aria-current="page"><span class="mono" style="font-size:11px;width:18px">05</span>Brand studio</a></div>
+<div style="margin-top:auto;display:flex;flex-direction:column;gap:4px;padding:0 12px;font-size:13px;color:var(--muted)"><span style="color:var(--ink)">Owner</span><span>Runs on Strop</span></div>
+</nav>
+<main style="flex:999 1 560px;min-width:0;padding:28px 32px 48px;display:flex;flex-direction:column;gap:28px">
+<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px">
+<div><p class="mono" style="margin:0 0 6px;font-size:13px;color:var(--muted)">Customer app and booking site</p><h1 class="disp" style="font-size:40px">Brand studio</h1>
+<p style="margin:8px 0 0;color:var(--muted)">How Halden looks to customers. Changes go live when you publish.</p></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn">Discard changes</button><button type="button" class="btn pri">Publish to customers</button></div>
+</header>
+<div style="display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start">
+<div style="flex:999 1 480px;min-width:0;display:flex;flex-direction:column;gap:28px">
+<fieldset style="border:0;margin:0;padding:24px 0 0;border-top:1px solid var(--line);min-width:0"><legend style="font-size:14px;font-weight:500;margin:0 0 4px;padding:0">Base theme</legend><p style="margin:0 0 12px;font-size:13px;color:var(--muted)">Sets the ground, text and line colors. You can change the accent below.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="4"><button type="button" class="opt" aria-pressed="{{th.on}}" onClick="{{th.pick}}">
+<span style="display:flex;flex-direction:column;justify-content:space-between;height:72px;padding:10px;border-radius:4px;border:1px solid {{th.line}};background:{{th.ground}};color:{{th.ink}}"><span class="disp" style="font-size:22px">Aa</span><span style="display:flex;gap:4px;align-items:center"><span style="width:24px;height:8px;background:{{th.accent}}"></span><span style="flex:1;height:1px;background:{{th.line}}"></span><span style="width:12px;height:8px;background:{{th.surface}};border:1px solid {{th.line}}"></span></span></span>
+<span style="display:flex;justify-content:space-between;align-items:baseline;width:100%"><span style="font-size:15px;font-weight:500">{{th.name}}</span><span class="mono" style="font-size:11px;color:var(--muted)">{{th.kind}}</span></span></button></sc-for>
+</div></fieldset>
+<fieldset style="border:0;margin:0;padding:24px 0 0;border-top:1px solid var(--line);min-width:0"><legend style="font-size:14px;font-weight:500;margin:0 0 4px;padding:0">Accent color</legend><p style="margin:0 0 12px;font-size:13px;color:var(--muted)">Used for the book button, selected times and links.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+<sc-for list="{{accents}}" as="a" hint-placeholder-count="6"><button type="button" class="sw" style="background:{{a.hex}};{{a.ring}}" aria-pressed="{{a.on}}" aria-label="{{a.label}}" onClick="{{a.pick}}"></button></sc-for>
+<div style="margin-left:8px"><label for="br-hex" style="display:block;font-size:13px;color:var(--muted);margin-bottom:4px">Hex</label><input id="br-hex" class="inp mono" style="width:120px" type="text" value="{{hex}}" onChange="{{onHex}}"></div>
+</div>
+<dl style="margin:16px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+<div style="border-top:1px solid var(--line);padding-top:8px"><dt style="font-size:13px;color:var(--muted)">Accent on background</dt><dd style="margin:2px 0 0"><span class="mono" style="font-size:22px">{{c1}}</span> <span style="font-size:13px">{{c1n}}</span></dd></div>
+<div style="border-top:1px solid var(--line);padding-top:8px"><dt style="font-size:13px;color:var(--muted)">Button text on accent</dt><dd style="margin:2px 0 0"><span class="mono" style="font-size:22px">{{c2}}</span> <span style="font-size:13px">{{c2n}}</span></dd></div>
+</dl></fieldset>
+<fieldset style="border:0;margin:0;padding:24px 0 0;border-top:1px solid var(--line);min-width:0"><legend style="font-size:14px;font-weight:500;margin:0 0 4px;padding:0">Logo</legend><p style="margin:0 0 12px;font-size:13px;color:var(--muted)">SVG or PNG, square, at least 512 px. Shown in the app header and on receipts.</p>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center">
+<div data-picture-slot="contain" style="width:144px;height:144px;border:1px dashed var(--muted);border-radius:14px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)">Logo</div>
+<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><button type="button" class="btn">Upload logo</button><p style="margin:0;font-size:13px;color:var(--muted);max-width:280px">Or drop a file on the square. Until then the app shows your shop name.</p></div>
+</div></fieldset>
+<fieldset style="border:0;margin:0;padding:24px 0 0;border-top:1px solid var(--line);min-width:0"><legend style="font-size:14px;font-weight:500;margin:0 0 4px;padding:0">Booking domain</legend><p style="margin:0 0 12px;font-size:13px;color:var(--muted)">Where customers book on the web. The app uses the same address for links.</p>
+<label class="radio" for="dm-sub"><input id="dm-sub" type="radio" name="dm" checked="{{sub}}" onChange="{{pickSub}}"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">Strop address</span><span style="display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap"><input aria-label="Subdomain" class="inp mono" style="width:160px" type="text" value="halden"><span class="mono" style="font-size:15px">.strop.app</span></span><span class="mono" style="display:block;margin-top:6px;font-size:12px;color:var(--muted)">Live now</span></span></label>
+<label class="radio" for="dm-own" style="border-bottom:1px solid var(--line)"><input id="dm-own" type="radio" name="dm" checked="{{own}}" onChange="{{pickOwn}}"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">Your own domain</span><input aria-label="Your domain" class="inp mono" style="margin-top:8px;max-width:320px" type="text" placeholder="book.yourshop.com"><span style="display:block;margin-top:6px;font-size:13px;color:var(--muted)">Add a CNAME record that points to <span class="mono">cname.strop.app</span>. We check it every few minutes.</span></span></label>
+</fieldset>
+</div>
+<section aria-label="Live preview" style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:24px;border-top:1px solid var(--line)">
+<p style="margin:0;align-self:stretch;display:flex;justify-content:space-between;font-size:13px;color:var(--muted)"><span>Live preview</span><span class="mono">{{t.name}}, {{t.accent}}</span></p>
+<div style="width:340px;max-width:100%;border:1px solid var(--ink);border-radius:48px;padding:10px;background:var(--surface)">
+<div style="height:700px;border-radius:38px;overflow:hidden;background:{{t.ground}};color:{{t.ink}};display:flex;flex-direction:column;font-family:'Instrument Sans',sans-serif">
+<div style="display:flex;align-items:center;gap:10px;padding:28px 20px 8px"><span style="width:28px;height:28px;border-radius:4px;background:{{t.accent}}"></span><span style="flex:1;font-size:15px;font-weight:500">Halden Barber Co.</span><span style="font-size:13px;color:{{t.muted}}">Sign in</span></div>
+<svg viewBox="0 0 320 120" width="100%" style="display:block;color:{{t.muted}}" fill="none" stroke="currentColor" stroke-width="0.8" aria-hidden="true"><path d="M0 6.0 C 120 6.0, 170 6.0, 230 6.0 S 300 6.0, 320 6.0"/><path d="M0 10.4 C 120 10.4, 170 10.4, 230 10.4 S 300 10.4, 320 10.4"/><path d="M0 14.8 C 120 14.8, 170 14.8, 230 14.8 S 300 14.8, 320 14.8"/><path d="M0 19.2 C 120 19.2, 170 19.2, 230 19.2 S 300 19.2, 320 19.2"/><path d="M0 23.6 C 120 23.6, 170 23.6, 230 23.6 S 300 23.6, 320 23.6"/><path d="M0 28.0 C 120 28.0, 170 26.7, 230 26.7 S 300 28.0, 320 28.0"/><path d="M0 32.4 C 120 32.4, 170 28.7, 230 28.7 S 300 32.4, 320 32.4"/><path d="M0 36.8 C 120 36.8, 170 30.7, 230 30.7 S 300 36.8, 320 36.8"/><path d="M0 41.2 C 120 41.2, 170 32.6, 230 32.6 S 300 41.2, 320 41.2"/><path d="M0 45.6 C 120 45.6, 170 34.6, 230 34.6 S 300 45.6, 320 45.6"/><path d="M0 50.0 C 120 50.0, 170 36.6, 230 36.6 S 300 50.0, 320 50.0"/><path d="M0 54.4 C 120 54.4, 170 38.6, 230 38.6 S 300 54.4, 320 54.4"/><path d="M0 58.8 C 120 58.8, 170 40.6, 230 40.6 S 300 58.8, 320 58.8"/><path d="M0 63.2 C 120 63.2, 170 82.5, 230 82.5 S 300 63.2, 320 63.2"/><path d="M0 67.6 C 120 67.6, 170 84.5, 230 84.5 S 300 67.6, 320 67.6"/><path d="M0 72.0 C 120 72.0, 170 86.5, 230 86.5 S 300 72.0, 320 72.0"/><path d="M0 76.4 C 120 76.4, 170 88.5, 230 88.5 S 300 76.4, 320 76.4"/><path d="M0 80.8 C 120 80.8, 170 90.5, 230 90.5 S 300 80.8, 320 80.8"/><path d="M0 85.2 C 120 85.2, 170 92.4, 230 92.4 S 300 85.2, 320 85.2"/><path d="M0 89.6 C 120 89.6, 170 94.4, 230 94.4 S 300 89.6, 320 89.6"/><path d="M0 94.0 C 120 94.0, 170 96.4, 230 96.4 S 300 94.0, 320 94.0"/><path d="M0 98.4 C 120 98.4, 170 98.4, 230 98.4 S 300 98.4, 320 98.4"/><path d="M0 102.8 C 120 102.8, 170 102.8, 230 102.8 S 300 102.8, 320 102.8"/><path d="M0 107.2 C 120 107.2, 170 107.2, 230 107.2 S 300 107.2, 320 107.2"/><path d="M0 111.6 C 120 111.6, 170 111.6, 230 111.6 S 300 111.6, 320 111.6"/><path d="M0 116.0 C 120 116.0, 170 116.0, 230 116.0 S 300 116.0, 320 116.0"/></svg>
+<div style="padding:4px 20px 20px;display:flex;flex-direction:column;gap:14px;flex:1">
+<p class="disp" style="font-size:36px">Book a visit</p>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:12px;min-height:52px;padding:0 12px;border-radius:4px;border:1px solid {{t.line}};background:{{t.surface}}"><span style="flex:none;display:block;width:28px;height:28px;border-radius:50%;overflow:hidden;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.ink}}"><svg width="100%" height="100%" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M-2 4 L42 4"/><path d="M-2 8 L42 8"/><path d="M-2 12 L42 12"/><path d="M-2 16 L42 16"/><path d="M-2 20 L42 20"/><path d="M-2 24 L42 24"/><path d="M-2 28 L42 28"/><path d="M-2 32 L42 32"/><path d="M-2 36 L42 36"/></svg></span><span style="flex:1;min-width:0"><span style="display:block;font-size:15px;font-weight:500">Any barber</span><span style="display:block;font-size:12px;color:{{t.muted}}">First free chair</span></span><span style="font-family:'Geist Mono',monospace;font-size:13px;color:{{t.muted}}">Next 3:00</span></div><div style="display:flex;align-items:center;gap:12px;min-height:52px;padding:0 12px;border-radius:4px;border:1px solid {{t.accent}};background:{{t.surface}}"><span style="flex:none;display:block;width:28px;height:28px;border-radius:50%;overflow:hidden;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.ink}}"><svg width="100%" height="100%" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M-2 2 C 12 -3, 28 7, 42 2"/><path d="M-2 6 C 12 1, 28 11, 42 6"/><path d="M-2 10 C 12 5, 28 15, 42 10"/><path d="M-2 14 C 12 9, 28 19, 42 14"/><path d="M-2 18 C 12 13, 28 23, 42 18"/><path d="M-2 22 C 12 17, 28 27, 42 22"/><path d="M-2 26 C 12 21, 28 31, 42 26"/><path d="M-2 30 C 12 25, 28 35, 42 30"/><path d="M-2 34 C 12 29, 28 39, 42 34"/><path d="M-2 38 C 12 33, 28 43, 42 38"/></svg></span><span style="flex:1;min-width:0"><span style="display:block;font-size:15px;font-weight:500">Idris</span><span style="display:block;font-size:12px;color:{{t.muted}}">Cut, beard</span></span><span style="font-family:'Geist Mono',monospace;font-size:13px;color:{{t.muted}}">Next 4:30</span></div><div style="display:flex;align-items:center;gap:12px;min-height:52px;padding:0 12px;border-radius:4px;border:1px solid {{t.line}};background:{{t.surface}}"><span style="flex:none;display:block;width:28px;height:28px;border-radius:50%;overflow:hidden;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.ink}}"><svg width="100%" height="100%" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M-40 0 L0 40"/><path d="M-36 0 L4 40"/><path d="M-32 0 L8 40"/><path d="M-28 0 L12 40"/><path d="M-24 0 L16 40"/><path d="M-20 0 L20 40"/><path d="M-16 0 L24 40"/><path d="M-12 0 L28 40"/><path d="M-8 0 L32 40"/><path d="M-4 0 L36 40"/><path d="M0 0 L40 40"/><path d="M4 0 L44 40"/><path d="M8 0 L48 40"/><path d="M12 0 L52 40"/><path d="M16 0 L56 40"/><path d="M20 0 L60 40"/><path d="M24 0 L64 40"/><path d="M28 0 L68 40"/><path d="M32 0 L72 40"/><path d="M36 0 L76 40"/><path d="M40 0 L80 40"/></svg></span><span style="flex:1;min-width:0"><span style="display:block;font-size:15px;font-weight:500">Tomas</span><span style="display:block;font-size:12px;color:{{t.muted}}">All services</span></span><span style="font-family:'Geist Mono',monospace;font-size:13px;color:{{t.muted}}">Next 5:15</span></div></div>
+<p style="margin:6px 0 0;font-size:13px;color:{{t.muted}}">Today, Thu Dec 17</p>
+<div style="display:flex;gap:6px"><span style="flex:1;text-align:center;padding:10px 0;border-radius:4px;font-family:'Geist Mono',monospace;font-size:15px;border:1px solid {{t.line}}">3:45</span><span style="flex:1;text-align:center;padding:10px 0;border-radius:4px;font-family:'Geist Mono',monospace;font-size:15px;background:{{t.accent}};color:{{t.onAccent}};border:1px solid {{t.accent}}">4:30</span><span style="flex:1;text-align:center;padding:10px 0;border-radius:4px;font-family:'Geist Mono',monospace;font-size:15px;border:1px solid {{t.line}}">5:15</span><span style="flex:1;text-align:center;padding:10px 0;border-radius:4px;font-family:'Geist Mono',monospace;font-size:15px;border:1px solid {{t.line}}">6:00</span></div>
+<span style="margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:4px;background:{{t.accent}};color:{{t.onAccent}};font-size:16px;font-weight:500">Book 4:30 with Idris</span>
+</div>
+</div>
+</div>
+<p style="margin:0;font-size:13px;color:var(--muted);text-align:center">Customers see this after you publish.</p>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1260}}'>
+const THEMES = {
+  ink:   { name: 'Ink',   kind: 'Dark',  ground: '#0E0E0C', surface: '#171714', raised: '#1F1F1B', ink: '#F2EFE6', muted: '#A09C90', line: '#2B2A25', accent: '#FF4B1F', on: '#0E0E0C' },
+  chalk: { name: 'Chalk', kind: 'Light', ground: '#F4F4F1', surface: '#FFFFFF', raised: '#EBEBE6', ink: '#111111', muted: '#5E5E58', line: '#D9D9D2', accent: '#1D3FFF', on: '#FFFFFF' },
+  moss:  { name: 'Moss',  kind: 'Dark',  ground: '#10201A', surface: '#162A22', raised: '#1D352B', ink: '#EDE8DA', muted: '#9DAE9F', line: '#274236', accent: '#D6A94A', on: '#10201A' },
+  clay:  { name: 'Clay',  kind: 'Light', ground: '#EFE4DA', surface: '#F8F1EA', raised: '#E4D5C8', ink: '#2A1A14', muted: '#6E574B', line: '#D3C0B1', accent: '#A93D1B', on: '#FFF7F0' }
+};
+const ACCENTS = ['#FF4B1F', '#1D3FFF', '#D6A94A', '#A93D1B', '#0F7B5F', '#C2185B'];
+function lum(hex) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function ratio(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const key = s.theme || 'ink';
+    const base = THEMES[key];
+    const accent = s.accent || base.accent;
+    const onAccent = accent === base.accent ? base.on : (ratio(accent, '#FFFFFF') >= ratio(accent, '#111111') ? '#FFFFFF' : '#111111');
+    const t = Object.assign({}, base, { accent, onAccent });
+    const r1 = ratio(accent, base.ground), r2 = ratio(accent, onAccent);
+    const pass = (r) => r >= 4.5 ? 'Passes 4.5:1' : 'Below 4.5:1, pick another shade';
+    const domain = s.domain || 'sub';
+    return {
+      t,
+      themes: Object.keys(THEMES).map((k) => { const x = THEMES[k]; return { name: x.name, kind: x.kind, ground: x.ground, surface: x.surface, ink: x.ink, line: x.line, accent: x.accent, on: k === key, pick: () => this.setState({ theme: k, accent: null, hex: null }) }; }),
+      accents: [base.accent].concat(ACCENTS.filter((a) => a !== base.accent)).slice(0, 6).map((a, i) => ({ hex: a, on: a === accent, label: (i === 0 ? 'Theme default ' : 'Accent ') + a, ring: a === accent ? 'outline:2px solid var(--ink);outline-offset:2px' : '', pick: () => this.setState({ accent: a, hex: null }) })),
+      hex: s.hex != null ? s.hex : accent,
+      onHex: (e) => { const v = e.target.value; const st = { hex: v }; if (/^#[0-9a-fA-F]{6}$/.test(v)) st.accent = v.toUpperCase(); this.setState(st); },
+      c1: r1.toFixed(1) + ':1', c1n: pass(r1), c2: r2.toFixed(1) + ':1', c2n: pass(r2),
+      sub: domain === 'sub', own: domain === 'own',
+      pickSub: () => this.setState({ domain: 'sub' }), pickOwn: () => this.setState({ domain: 'own' })
+    };
+  }
+}
+</script>
+</body>
+</html>

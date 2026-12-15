@@ -1,7 +1,34 @@
 import type { AppointmentStatus, Policy, Quote, WeeklyHours } from "@strop/domain";
 import { storage } from "./storage";
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+const BUILT_IN_URL = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+/** Test builds let the tester type the server address. Store builds never show this. */
+export const SERVER_SETTING = process.env.EXPO_PUBLIC_SERVER_SETTING === "1";
+let apiUrl = BUILT_IN_URL || "http://localhost:4000";
+const serverListeners = new Set<() => void>();
+
+export const server = {
+  get: () => apiUrl,
+  builtIn: BUILT_IN_URL,
+  async load() {
+    if (!SERVER_SETTING) return;
+    const saved = await storage.get("strop.server");
+    if (saved) apiUrl = saved;
+  },
+  /** Point the app at another backend. Signs out, since accounts belong to one server. */
+  async set(url: string) {
+    const clean = url.trim().replace(/\/$/, "");
+    if (!/^https?:\/\/[^\s/]+/.test(clean)) throw new Error("Write the full address, like https://strop-api.onrender.com");
+    apiUrl = clean;
+    await storage.set("strop.server", clean);
+    await tokens.set(null, null);
+    serverListeners.forEach((l) => l());
+  },
+  subscribe(fn: () => void) {
+    serverListeners.add(fn);
+    return () => serverListeners.delete(fn);
+  },
+};
 
 export class ApiError extends Error {
   constructor(
@@ -20,6 +47,7 @@ const listeners = new Set<() => void>();
 
 export const tokens = {
   async load() {
+    await server.load();
     accessToken = await storage.get("strop.access");
     refreshToken = await storage.get("strop.refresh");
   },
@@ -41,7 +69,7 @@ async function tryRefresh(): Promise<boolean> {
   if (!refreshToken) return false;
   refreshing ??= (async () => {
     try {
-      const r = await fetch(`${API_URL}/v1/auth/refresh`, {
+      const r = await fetch(`${apiUrl}/v1/auth/refresh`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ refreshToken }),
@@ -66,13 +94,13 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (accessToken) headers.authorization = `Bearer ${accessToken}`;
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await fetch(`${apiUrl}${path}`, {
       method: init.method ?? "GET",
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch {
-    throw new ApiError(0, "offline", "Can't reach Strop. Check your connection.");
+    throw new ApiError(0, "offline", SERVER_SETTING ? `Can't reach the server at ${apiUrl}.` : "Can't reach Strop. Check your connection.");
   }
   if (res.status === 401 && !retried && accessToken && (await tryRefresh())) return api<T>(path, init, true);
   const text = await res.text();

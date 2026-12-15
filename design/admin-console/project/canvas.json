@@ -1,0 +1,94 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-14T22:45:00Z"
+ },
+ "title": "Strop admin console",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Calendar, Chalk",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Calendar-ink.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Calendar, Ink theme",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Income.dc.html": {
+   "x": 0,
+   "y": 1360,
+   "w": 1440,
+   "h": 1440,
+   "title": "Income and reports",
+   "expand": "fill"
+  },
+  "Evaluation.dc.html": {
+   "x": 1520,
+   "y": 1360,
+   "w": 1440,
+   "h": 1860,
+   "title": "Barber evaluation",
+   "expand": "fill"
+  },
+  "Team.dc.html": {
+   "x": 0,
+   "y": 3340,
+   "w": 1440,
+   "h": 1000,
+   "title": "Team and invite barber",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Brand.dc.html": {
+   "x": 1520,
+   "y": 3340,
+   "w": 1440,
+   "h": 1260,
+   "title": "Brand studio",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Policies.dc.html": {
+   "x": 0,
+   "y": 4720,
+   "w": 1440,
+   "h": 2360,
+   "title": "Policies",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Calendar-ink.dc.html",
+  "Income.dc.html",
+  "Evaluation.dc.html",
+  "Team.dc.html",
+  "Brand.dc.html",
+  "Policies.dc.html"
+ ],
+ "notes": {
+  "title": {
+   "x": 0,
+   "y": -300,
+   "text": "Strop admin console, Halden Barber Co.",
+   "kind": "title1",
+   "maxW": 2960
+  }
+ },
+ "designSystems": []
+}

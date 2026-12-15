@@ -1,0 +1,80 @@
+appId: app.strop.mobile
+name: Customer books a cut and gets a confirmation
+---
+- launchApp:
+    clearState: true
+- runScript: scripts/pick-day.js
+- extendedWaitUntil:
+    visible:
+      id: "salon-code"
+    timeout: 60000
+- takeScreenshot: phone-01-start
+- tapOn:
+    id: "salon-code"
+- inputText: "halden"
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: "open-salon"
+- extendedWaitUntil:
+    visible:
+      id: "barber-Idris"
+    timeout: 30000
+- takeScreenshot: phone-02-salon-home
+- tapOn:
+    id: "book-a-chair"
+- tapOn:
+    id: "service-Cut"
+- tapOn:
+    id: "pick-Idris"
+- takeScreenshot: phone-03-pick-service
+- tapOn:
+    id: "see-times"
+- tapOn:
+    id: "day-${output.day}"
+- extendedWaitUntil:
+    visible:
+      id: "slot-.*"
+    timeout: 30000
+- tapOn:
+    id: "slot-.*"
+    index: 0
+- takeScreenshot: phone-04-pick-time
+- tapOn:
+    id: "book-slot"
+- runFlow:
+    file: sign-in.yaml
+    env:
+      PHONE: "+15550100021"
+      NAME: "Sam Reyes"
+- extendedWaitUntil:
+    visible:
+      id: "book-slot"
+    timeout: 20000
+- tapOn:
+    id: "book-slot"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-booking"
+    timeout: 30000
+- assertVisible:
+    id: "confirm-total"
+- takeScreenshot: phone-05-confirm
+- tapOn:
+    id: "confirm-booking"
+- extendedWaitUntil:
+    visible:
+      text: "See you.*"
+    timeout: 30000
+- takeScreenshot: phone-06-confirmed
+- tapOn:
+    id: "move-booking"
+- extendedWaitUntil:
+    visible:
+      text: "Move to when?"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "taken-.*"
+    timeout: 30000
+- takeScreenshot: phone-07-move
