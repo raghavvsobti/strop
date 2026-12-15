@@ -48,15 +48,19 @@ Sign in with any of these phone numbers. In development the API returns the one-
 
 Salon codes: `halden` (salon) and `idris-cuts` (master barber).
 
+## Deploy
+
+See [DEPLOY.md](DEPLOY.md). Pushes to `main` are tested, then the database is migrated and the API deployed to Render. The two websites deploy on Vercel.
+
 ## Tests
 
 ```sh
 pnpm --filter @strop/domain test    # 33 tests: slot engine incl. daylight saving, pricing, policy, money split
-pnpm --filter @strop/api test       # 32 tests against a real PostgreSQL: isolation, races, home visits, policies
+pnpm --filter @strop/api test       # 43 tests against a real PostgreSQL, run as a non-superuser owner like a managed host
 tools/e2e/run.sh                    # browser run: fresh database, API, web build, 11 user journeys
 ```
 
-The API tests create and drop a `strop_test` database. Set `TEST_DB_BASE` if PostgreSQL is not on the local socket.
+The API tests create and drop a `strop_test` database. Set `TEST_DB_ADMIN` to a superuser connection if PostgreSQL is not on the local socket.
 
 ## Design decisions in code
 
@@ -72,7 +76,7 @@ The API tests create and drop a `strop_test` database. Set `TEST_DB_BASE` if Pos
 | Item | Status |
 | --- | --- |
 | Online payments, deposits, prepayment | Options exist in policies and are switched off until a payment provider is chosen. |
-| Push, SMS and email sending | Messages are queued in the `notification` table. No provider is connected. |
+| Push and email sending, reminder texts | Queued in the `notification` table. Sign-in codes are texted through Twilio. |
 | Windows and Mac desktop apps | Planned as the web build in a Tauri shell. Not started. |
 | Team, services, hours and branding screens | Data and API exist for branding; the other screens are next. Demo data comes from the seed. |
 | Dedicated store apps per salon | `EXPO_PUBLIC_TENANT` opens the app straight into one salon. EAS build profiles per tenant are next. |

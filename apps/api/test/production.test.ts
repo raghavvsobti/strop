@@ -36,6 +36,8 @@ describe("production settings", () => {
   });
   it("allows code echo without SMS only when asked", () => {
     expect(prod({ exposeOtp: true, sms: { provider: "", twilioAccountSid: "", twilioAuthToken: "", twilioFrom: "" } })).toEqual([]);
+    // Render sets SMS_PROVIDER=twilio; test mode must still start with the Twilio boxes empty.
+    expect(prod({ exposeOtp: true, sms: { provider: "twilio", twilioAccountSid: "", twilioAuthToken: "", twilioFrom: "" } })).toEqual([]);
   });
 });
 

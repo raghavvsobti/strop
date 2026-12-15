@@ -39,18 +39,23 @@ export const config = {
 };
 
 /** Refuse to start in production with settings that would break sign-in or leak data. */
+/** Texts go out only when Twilio is fully set up. */
+export const smsReady = (c = config) =>
+  c.sms.provider === "twilio" && !!c.sms.twilioAccountSid && !!c.sms.twilioAuthToken && !!c.sms.twilioFrom;
+
 export function checkProductionConfig(c = config): string[] {
   const problems: string[] = [];
   if (!c.isProd) return problems;
   if (c.jwtSecret.length < 32) problems.push("JWT_SECRET must be at least 32 characters");
   if (c.corsOrigins.length === 0) problems.push("CORS_ORIGINS must list your website addresses, comma separated");
   if (c.corsOrigins.includes("*")) problems.push("CORS_ORIGINS cannot be * in production");
-  if (c.sms.provider === "twilio") {
-    if (!c.sms.twilioAccountSid || !c.sms.twilioAuthToken || !c.sms.twilioFrom) {
-      problems.push("SMS_PROVIDER is twilio, so TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM are all needed");
-    }
-  } else if (!c.exposeOtp) {
-    problems.push("Set SMS_PROVIDER=twilio with Twilio keys, or OTP_ECHO=true for a private test. Without one, nobody can sign in.");
+  const twilioReady = c.sms.provider === "twilio" && !!c.sms.twilioAccountSid && !!c.sms.twilioAuthToken && !!c.sms.twilioFrom;
+  if (!twilioReady && !c.exposeOtp) {
+    problems.push(
+      c.sms.provider === "twilio"
+        ? "SMS_PROVIDER is twilio, so TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM are all needed (or OTP_ECHO=true for a private test)"
+        : "Set SMS_PROVIDER=twilio with Twilio keys, or OTP_ECHO=true for a private test. Without one, nobody can sign in.",
+    );
   }
   if (/^postgres(ql)?:\/\/(postgres|neondb_owner)[:@]/.test(c.databaseUrl)) {
     problems.push("DATABASE_URL must use the strop_app login, not the database owner");

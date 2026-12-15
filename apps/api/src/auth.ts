@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 import type pg from "pg";
-import { config } from "./config.js";
+import { config, smsReady } from "./config.js";
 import { badRequest, unauthorized } from "./errors.js";
 import { sendSms } from "./sms.js";
 
@@ -22,7 +22,7 @@ export async function startOtp(pool: pg.Pool, phone: string): Promise<{ devCode?
     "INSERT INTO otp_challenge (phone, code_hash, expires_at) VALUES ($1, $2, now() + interval '10 minutes')",
     [phone, sha256(`${phone}:${code}`)],
   );
-  if (config.sms.provider === "twilio") await sendSms(phone, `Your Strop code is ${code}. It expires in 10 minutes.`);
+  if (smsReady()) await sendSms(phone, `Your Strop code is ${code}. It expires in 10 minutes.`);
   return config.exposeOtp ? { devCode: code } : {};
 }
 
