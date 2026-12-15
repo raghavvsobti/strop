@@ -27,7 +27,8 @@ permissions:
 
 concurrency:
   group: phone-apps-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer request replaces one still building.
+  cancel-in-progress: true
 
 env:
   PNPM_VERSION: 10.28.0
