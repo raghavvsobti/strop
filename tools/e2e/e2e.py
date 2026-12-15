@@ -56,8 +56,7 @@ def sign_in(page, phone, name):
     note = page.get_by_text(re.compile(r"your code is \d{6}"))
     expect(note).to_be_visible()
     code = re.search(r"(\d{6})", note.inner_text()).group(1)
-    tid(page, "code").fill(code)
-    tid(page, "verify-code").click()
+    tid(page, "code").fill(code)  # signs in by itself at six digits
     expect(tid(page, "verify-code")).to_have_count(0, timeout=10_000)
 
 

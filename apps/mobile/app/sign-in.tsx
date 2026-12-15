@@ -31,13 +31,14 @@ export default function SignIn() {
     }
   };
 
-  const verify = async () => {
+  const verify = async (value = code) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
       const r = await api<{ accessToken: string; refreshToken: string }>("/v1/auth/otp/verify", {
         method: "POST",
-        body: { phone: phone.replace(/[\s()-]/g, ""), code, name: name.trim() || undefined },
+        body: { phone: phone.replace(/[\s()-]/g, ""), code: value, name: name.trim() || undefined },
       });
       await tokens.set(r.accessToken, r.refreshToken);
       await qc.invalidateQueries();
@@ -66,10 +67,19 @@ export default function SignIn() {
         ) : (
           <>
             <Body tone="muted">Enter the code sent to {phone}.</Body>
-            <Field label="Code" value={code} onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" testID="code" />
+            <Field
+              label="Code"
+              value={code}
+              onChangeText={(v) => {
+                const digits = v.replace(/\D/g, "").slice(0, 6);
+                setCode(digits);
+                // Six digits is a whole code: sign in at once, so the keypad never hides a button.
+                if (digits.length === 6) verify(digits);
+              }}
+              autoFocus keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" testID="code" />
             {devCode && <Note>Development build: your code is {devCode}. Production sends it by SMS.</Note>}
             <ErrorNote error={error} />
-            <Button label="Sign in" onPress={verify} busy={busy} disabled={code.length !== 6} testID="verify-code" />
+            <Button label="Sign in" onPress={() => verify()} busy={busy} disabled={code.length !== 6} testID="verify-code" />
             <Button kind="quiet" label="Use another number" onPress={() => { setSent(false); setCode(""); }} />
           </>
         )}

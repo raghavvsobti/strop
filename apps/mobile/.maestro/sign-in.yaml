@@ -25,11 +25,8 @@ name: Sign in with a one-time code
 - evalScript: ${output.code = maestro.copiedText.match(/\d{6}/)[0]}
 - tapOn:
     id: "code"
+# The app signs in by itself once six digits are typed.
 - inputText: ${output.code}
-- hideKeyboard:
-    optional: true
-- tapOn:
-    id: "verify-code"
 - extendedWaitUntil:
     notVisible:
       id: "verify-code"
