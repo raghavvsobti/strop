@@ -114,6 +114,7 @@ export interface AvailabilityOption {
   staffName: string;
   quote: Quote;
   slots: string[];
+  taken: string[];
 }
 export interface Availability {
   date: string;
@@ -139,7 +140,7 @@ export interface Appointment {
   source: string;
   holdExpiresAt: string | null;
   respondBy: string | null;
-  address: { line1?: string; city?: string; hidden?: true; area?: string } | null;
+  address: { line1?: string; city?: string; lat?: number; lng?: number; hidden?: true; area?: string } | null;
   payment: { method: string; tipMinor: number; collectedBy: string; salonMinor?: number; barberMinor?: number } | null;
   review: { ratingCut: number | null; ratingBeard: number | null; ratingService: number; comment: string } | null;
 }
@@ -167,4 +168,62 @@ export interface IncomeReport {
   byMethod: { method: string; count: number; amountMinor: number }[];
   noShowRate: number;
   currency: string | null;
+}
+
+export interface StaffProfile {
+  id: string;
+  name: string;
+  bio: string;
+  homeVisits: { calloutFeeMinor: number; radiusKm: number } | null;
+  services: { id: string; name: string; kind: "main" | "addon"; durationMin: number; priceMinor: number; homePriceMinor: number | null }[];
+  rating: { count: number; cut: number | null; beard: number | null; service: number | null } | null;
+  reviewCount: number;
+  reviews: { by: string; ratingService: number; comment: string; at: string; reply: string | null }[];
+}
+export interface Scorecard {
+  staffId: string;
+  name: string;
+  visits: number;
+  incomeMinor: number;
+  tipsMinor: number;
+  reviews: number;
+  ratingCut: number | null;
+  ratingBeard: number | null;
+  ratingService: number | null;
+  noShows: number;
+  returningRate: number | null;
+  utilization: number | null;
+}
+export interface Evaluation {
+  salonMedian: { ratingCut: number | null; ratingBeard: number | null; ratingService: number | null; returningRate: number | null; utilization: number | null; incomeMinor: number | null };
+  staff: Scorecard[];
+}
+export interface Earnings {
+  visits: number;
+  earnedMinor: number;
+  tipsMinor: number;
+  byDay: { date: string; visits: number; earnedMinor: number; tipsMinor: number }[];
+}
+export interface TeamMember {
+  id: string;
+  name: string;
+  phone: string;
+  commissionPercent: number;
+  active: boolean;
+  homeVisits: boolean;
+  shifts: { weekday: number; from: string; to: string }[];
+  serviceIds: string[];
+}
+export interface Team {
+  staff: TeamMember[];
+}
+export interface ManagedService {
+  id: string;
+  name: string;
+  kind: "main" | "addon";
+  durationMin: number;
+  bufferMin: number;
+  priceMinor: number;
+  bookableAlone: boolean;
+  active: boolean;
 }

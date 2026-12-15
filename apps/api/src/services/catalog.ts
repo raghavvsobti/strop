@@ -104,12 +104,12 @@ export async function openingHours(db: Db, branchId: string): Promise<WeeklyHour
 }
 
 export async function closures(db: Db, branchId: string, from: Date, to: Date): Promise<Interval[]> {
-  const rows = await many<{ period: { lower: Date; upper: Date } }>(
+  const rows = await many<{ lower: Date; upper: Date }>(
     db,
-    "SELECT period FROM closure WHERE branch_id = $1 AND period && tstzrange($2, $3)",
+    "SELECT lower(period) AS lower, upper(period) AS upper FROM closure WHERE branch_id = $1 AND period && tstzrange($2, $3)",
     [branchId, from, to],
   );
-  return rows.map((r) => range(r.period));
+  return rows.map(range);
 }
 
 export interface StaffSchedule {
@@ -122,12 +122,12 @@ export async function staffSchedule(db: Db, staffId: string, from: Date, to: Dat
   // One connection runs one query at a time, so these run in sequence.
   const shifts = await many<WeeklyHours>(db, "SELECT weekday, starts AS opens, ends AS closes FROM shift WHERE staff_id = $1", [staffId]);
   const overrides = await many<ShiftOverride>(db, "SELECT date, starts, ends FROM shift_override WHERE staff_id = $1", [staffId]);
-  const off = await many<{ period: { lower: Date; upper: Date } }>(
+  const off = await many<{ lower: Date; upper: Date }>(
     db,
-    "SELECT period FROM time_off WHERE staff_id = $1 AND status = 'approved' AND period && tstzrange($2, $3)",
+    "SELECT lower(period) AS lower, upper(period) AS upper FROM time_off WHERE staff_id = $1 AND status = 'approved' AND period && tstzrange($2, $3)",
     [staffId, from, to],
   );
-  return { shifts, overrides, timeOff: off.map((r) => range(r.period)) };
+  return { shifts, overrides, timeOff: off.map(range) };
 }
 
 /** Busy time of a person across every account, via a function that returns periods only. */

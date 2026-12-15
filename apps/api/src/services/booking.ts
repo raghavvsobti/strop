@@ -247,7 +247,11 @@ export async function cancel(db: Db, tenant: Tenant, access: Access, id: string)
   const userId = requireUser(access);
   const a = await getAppt(db, id);
   const byCustomer = a.created_by === userId && !isManager(access) && access.staffId !== a.staff_id;
-  if (!byCustomer) requireStaffFor(access, a.staff_id);
+  if (!byCustomer) {
+    // Another customer must not learn that this booking exists.
+    if (!isManager(access) && !access.staffId) throw notFound("Booking not found");
+    requireStaffFor(access, a.staff_id);
+  }
   const to = nextStatusOr409(a.status, "cancel");
   let fee = 0;
   if (byCustomer && a.status === "booked") {
@@ -292,6 +296,66 @@ export async function chairAction(db: Db, tenant: Tenant, access: Access, id: st
   ]);
   if (action === "accept") await notify(db, tenant, a, "home_accepted");
   if (action === "decline") await notify(db, tenant, a, "home_declined");
+  return appointmentDto(db, id, access);
+}
+
+/** Move an upcoming booking to a new time with the same barber, services and price. */
+export async function reschedule(db: Db, tenant: Tenant, access: Access, id: string, input: { start: string }, now = Date.now()) {
+  const userId = requireUser(access);
+  const a = await getAppt(db, id);
+  const byCustomer = a.created_by === userId && !isManager(access) && access.staffId !== a.staff_id;
+  if (!byCustomer) {
+    // Another customer must not learn that this booking exists.
+    if (!isManager(access) && !access.staffId) throw notFound("Booking not found");
+    requireStaffFor(access, a.staff_id);
+  }
+  if (a.status !== "booked" && a.status !== "requested") throw conflict("invalid_status", "Only an upcoming booking can be moved");
+  const start = Date.parse(input.start);
+  if (Number.isNaN(start)) throw badRequest("invalid_start", "Start time is not valid");
+  if (byCustomer && a.status === "booked") {
+    const p = a.policy_snapshot;
+    const cutoffH = a.place === "home" ? p["safety.homeCancelCutoffHours"] : p["safety.salonCancelCutoffHours"];
+    if (cutoffH !== undefined && a.service_start.getTime() - now < cutoffH * 3_600_000) {
+      throw conflict("too_late", "It is too close to the visit to move it online. Call the salon.");
+    }
+  }
+  const branch = await mainBranch(db);
+  const bounds = (await one<{ lower: Date; upper: Date }>(db, "SELECT lower(period) AS lower, upper(period) AS upper FROM appointment WHERE id = $1", [id]))!;
+  const items = await many<{ service_id: string }>(db, "SELECT service_id FROM appointment_item WHERE appointment_id = $1", [id]);
+  const addr = a.address_id ? await one<{ lat: number; lng: number }>(db, "SELECT lat, lng FROM customer_address WHERE id = $1", [a.address_id]) : null;
+  await db.query("SELECT expire_stale($1)", [a.staff_user_id]);
+  const avail = await availability(
+    db,
+    { date: localDate(start, branch.timezone), serviceIds: items.map((i) => i.service_id), staff: a.staff_id, place: a.place, lat: addr?.lat, lng: addr?.lng },
+    tenant.slotRules,
+    now,
+    { ignoreBusy: { start: bounds.lower.getTime(), end: bounds.upper.getTime() }, ignoreLeadTime: !byCustomer },
+  );
+  const slot = avail.options[0]?.slots.find((s) => s.start === start);
+  if (!slot) throw conflict("slot_unavailable", "That time is not open. Pick another time.");
+  let status: AppointmentStatus = a.status;
+  let respondBy: Date | null = a.respond_by;
+  if (a.place === "home" && byCustomer) {
+    const home = avail.options[0]?.home;
+    if (home?.autoAccept) {
+      status = "booked";
+      respondBy = null;
+    } else {
+      status = "requested";
+      respondBy = new Date(Date.now() + (home?.acceptWithinMin ?? 30) * MINUTE);
+    }
+  }
+  await db.query("SAVEPOINT move");
+  try {
+    await db.query(
+      "UPDATE appointment SET period = tstzrange($2, $3, '[)'), service_start = $4, service_end = $5, status = $6, respond_by = $7 WHERE id = $1",
+      [id, new Date(slot.blocked.start), new Date(slot.blocked.end), new Date(slot.start), new Date(slot.end), status, respondBy],
+    );
+  } catch (e) {
+    await db.query("ROLLBACK TO SAVEPOINT move");
+    throw fromPg(e) ?? e;
+  }
+  await notify(db, tenant, a, "booking_changed");
   return appointmentDto(db, id, access);
 }
 

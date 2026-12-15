@@ -56,8 +56,8 @@ See [DEPLOY.md](DEPLOY.md). Pushes to `main` are tested, then the database is mi
 
 ```sh
 pnpm --filter @strop/domain test    # 33 tests: slot engine incl. daylight saving, pricing, policy, money split
-pnpm --filter @strop/api test       # 43 tests against a real PostgreSQL, run as a non-superuser owner like a managed host
-tools/e2e/run.sh                    # browser run: fresh database, API, web build, 11 user journeys
+pnpm --filter @strop/api test       # 54 tests against a real PostgreSQL, run as a non-superuser owner like a managed host
+tools/e2e/run.sh                    # browser run: fresh database, API, web build, 18 user journeys
 ```
 
 The API tests create and drop a `strop_test` database. Set `TEST_DB_ADMIN` to a superuser connection if PostgreSQL is not on the local socket.
@@ -78,7 +78,8 @@ The API tests create and drop a `strop_test` database. Set `TEST_DB_ADMIN` to a 
 | Online payments, deposits, prepayment | Options exist in policies and are switched off until a payment provider is chosen. |
 | Push and email sending, reminder texts | Queued in the `notification` table. Sign-in codes are texted through Twilio. |
 | Windows and Mac desktop apps | Planned as the web build in a Tauri shell. Not started. |
-| Team, services, hours and branding screens | Data and API exist for branding; the other screens are next. Demo data comes from the seed. |
+| Opening hours, shift changes and per-barber prices | Set through the salon file for now. Team, services and brand have screens. |
+| Add to calendar, logo upload | Not started. |
 | Dedicated store apps per salon | `EXPO_PUBLIC_TENANT` opens the app straight into one salon. EAS build profiles per tenant are next. |
 | Background jobs | One timer in the API process. Moves to BullMQ with reminders and report rollups. |
 | OpenAPI contract and generated client | The app uses a hand-written typed client for now. |

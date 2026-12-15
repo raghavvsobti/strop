@@ -1,48 +1,15 @@
 import { useLocalSearchParams } from "expo-router";
 import { DateTime } from "luxon";
 import { useState } from "react";
-import { useWindowDimensions, View } from "react-native";
-import Svg, { Defs, G, Line, Pattern, Rect, Text as SvgText } from "react-native-svg";
+import { View } from "react-native";
 import { useIncome, useLedger, useSalon } from "../../../../src/api/hooks";
 import { money, todayIn } from "../../../../src/state/time";
-import { useTheme } from "../../../../src/theme/ThemeProvider";
-import { FONTS, SPACE } from "../../../../src/theme/tokens";
+import { SPACE } from "../../../../src/theme/tokens";
+import { Bars } from "../../../../src/ui/Bars";
 import { AdminNav } from "../../../../src/ui/AdminNav";
-import { Body, Choice, Display, ErrorNote, Hairline, Loading, Mono, Note, Screen, Section } from "../../../../src/ui/kit";
+import { Body, Choice, Display, ErrorNote, Hairline, Mono, Note, Screen, Section, Skeleton } from "../../../../src/ui/kit";
 
 type Period = "week" | "month";
-
-/** Hatched horizontal bars. Labels sit outside the bars so they stay readable in every theme. */
-function Bars({ rows, currency }: { rows: { label: string; value: number }[]; currency: string }) {
-  const t = useTheme();
-  const { width } = useWindowDimensions();
-  const w = Math.min(width - 48, 900);
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  const labelW = 110;
-  const valueW = 90;
-  const barMax = w - labelW - valueW;
-  const rowH = 36;
-  return (
-    <Svg width={w} height={rows.length * rowH} accessibilityLabel={rows.map((r) => `${r.label} ${money(r.value, currency)}`).join(", ")}>
-      <Defs>
-        <Pattern id="bar-hatch" patternUnits="userSpaceOnUse" width={5} height={5} patternTransform="rotate(45)">
-          <Line x1={0} y1={0} x2={0} y2={5} stroke={t.accent} strokeWidth={1.6} />
-        </Pattern>
-      </Defs>
-      {rows.map((r, i) => {
-        const bw = Math.max(2, (r.value / max) * barMax);
-        const y = i * rowH;
-        return (
-          <G key={r.label}>
-            <SvgText x={0} y={y + 22} fill={t.ink} fontSize={14} fontFamily={FONTS.text}>{r.label}</SvgText>
-            <Rect x={labelW} y={y + 8} width={bw} height={20} fill="url(#bar-hatch)" stroke={t.accent} strokeWidth={1} />
-            <SvgText x={labelW + bw + 8} y={y + 22} fill={t.ink} fontSize={13} fontFamily={FONTS.mono}>{money(r.value, currency)}</SvgText>
-          </G>
-        );
-      })}
-    </Svg>
-  );
-}
 
 export default function Reports() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -69,7 +36,7 @@ export default function Reports() {
           </View>
         ))}
       </View>
-      {income.isPending && <Loading />}
+      {income.isPending && <Skeleton rows={4} />}
       <ErrorNote error={income.error} />
       {r && (
         <>
@@ -92,13 +59,13 @@ export default function Reports() {
           </View>
           <Hairline />
           <Section title="By barber">
-            <Bars rows={r.byStaff.map((s) => ({ label: s.name, value: Number(s.incomeMinor) }))} currency={c} />
+            <Bars id="b140" rows={r.byStaff.map((s) => ({ label: s.name, value: Number(s.incomeMinor) }))} format={(v) => money(v, c)} />
           </Section>
           <Section title="By service">
-            <Bars rows={r.byService.map((s) => ({ label: s.name, value: Number(s.incomeMinor) }))} currency={c} />
+            <Bars id="b971" rows={r.byService.map((s) => ({ label: s.name, value: Number(s.incomeMinor) }))} format={(v) => money(v, c)} />
           </Section>
           <Section title="By payment method">
-            <Bars rows={r.byMethod.map((m) => ({ label: m.method[0]!.toUpperCase() + m.method.slice(1), value: Number(m.amountMinor) }))} currency={c} />
+            <Bars id="b814" rows={r.byMethod.map((m) => ({ label: m.method[0]!.toUpperCase() + m.method.slice(1), value: Number(m.amountMinor) }))} format={(v) => money(v, c)} />
           </Section>
         </>
       )}

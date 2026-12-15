@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { useMyAppointments, useSalon } from "../../../src/api/hooks";
 import { clock, dayLabel, money, STATUS_LABEL } from "../../../src/state/time";
 import { SPACE } from "../../../src/theme/tokens";
-import { Body, Choice, Display, ErrorNote, Loading, Mono, Note, Screen } from "../../../src/ui/kit";
+import { BackLink, Body, Choice, Display, ErrorNote, Loading, Mono, Note, Screen } from "../../../src/ui/kit";
 
 export default function Visits() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -12,9 +12,7 @@ export default function Visits() {
   const mine = useMyAppointments(slug);
   return (
     <Screen>
-      <Body tone="accent" accessibilityRole="link" onPress={() => router.replace(`/s/${slug}`)}>
-        {salon.name}
-      </Body>
+      <BackLink label={salon.name} onPress={() => router.replace(`/s/${slug}`)} />
       <Display size={34}>Your visits</Display>
       {mine.isPending && <Loading />}
       <ErrorNote error={mine.error} />

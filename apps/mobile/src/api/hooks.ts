@@ -5,6 +5,11 @@ import {
   type Appointment,
   type Availability,
   type Calendar,
+  type Earnings,
+  type Evaluation,
+  type ManagedService,
+  type StaffProfile,
+  type Team,
   type IncomeReport,
   type Me,
   type Policies,
@@ -58,8 +63,37 @@ export function useMyAppointments(slug: string) {
   });
 }
 
-export const useAppointment = (slug: string, id: string) =>
-  useQuery({ queryKey: ["appt", slug, id], queryFn: () => api<Appointment>(`${base(slug)}/appointments/${id}`) });
+export const useAppointment = (slug: string, id: string | undefined) =>
+  useQuery({ queryKey: ["appt", slug, id], queryFn: () => api<Appointment>(`${base(slug)}/appointments/${id}`), enabled: !!id });
+
+export const useStaffProfile = (slug: string, id: string) =>
+  useQuery({ queryKey: ["profile", slug, id], queryFn: () => api<StaffProfile>(`${base(slug)}/staff/${id}`) });
+
+export const useEvaluation = (slug: string, from: string, to: string) =>
+  useQuery({ queryKey: ["evaluation", slug, from, to], queryFn: () => api<Evaluation>(`${base(slug)}/reports/evaluation?from=${from}&to=${to}`) });
+
+export const useEarnings = (slug: string, staffId: string | undefined, from: string, to: string) =>
+  useQuery({
+    queryKey: ["earnings", slug, staffId, from, to],
+    queryFn: () => api<Earnings>(`${base(slug)}/staff/${staffId}/earnings?from=${from}&to=${to}`),
+    enabled: !!staffId,
+  });
+
+export const useTeam = (slug: string) => useQuery({ queryKey: ["team", slug], queryFn: () => api<Team>(`${base(slug)}/team`) });
+
+export const useManageServices = (slug: string) =>
+  useQuery({ queryKey: ["manage-services", slug], queryFn: () => api<{ services: ManagedService[] }>(`${base(slug)}/manage/services`) });
+
+/** Owner changes: send, then refresh everything that shows the catalog. */
+export function useManage<T>(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ path, method, body }: { path: string; method: "POST" | "PATCH" | "PUT"; body: unknown }) => api<T>(`${base(slug)}/${path}`, { method, body }),
+    onSuccess: () => {
+      for (const k of ["team", "manage-services", "services", "staff", "availability", "salon", "profile"]) qc.invalidateQueries({ queryKey: [k, slug] });
+    },
+  });
+}
 
 export const useCalendar = (slug: string, date: string) =>
   useQuery({

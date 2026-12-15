@@ -6,7 +6,7 @@ import { useSalon, useServices, useStaff } from "../../../src/api/hooks";
 import { useDraft } from "../../../src/state/draft";
 import { money } from "../../../src/state/time";
 import { SPACE } from "../../../src/theme/tokens";
-import { Body, Button, Choice, Display, ErrorNote, Field, Mono, Note, Screen, Section } from "../../../src/ui/kit";
+import { BackLink, Body, Button, Choice, Display, ErrorNote, Field, Mono, Note, Screen, Section, Skeleton } from "../../../src/ui/kit";
 import { LineAvatar } from "../../../src/ui/marks";
 
 export default function PickBarberAndService() {
@@ -55,10 +55,22 @@ export default function PickBarberAndService() {
   const ready = draft.serviceIds.length > 0 && !needsMain && homeReady && (draft.staff === "any" || offers(draft.staff));
 
   return (
-    <Screen>
-      <Body tone="accent" accessibilityRole="link" onPress={() => router.back()}>
-        Back
-      </Body>
+    <Screen
+      footer={
+        <>
+          {chosen.length > 0 && (
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+              <Body size={13} tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+                {chosen.map((c) => c.name).join(" + ")} · {chosen.reduce((n, c) => n + c.durationMin, 0)} min
+              </Body>
+              <Mono testID="running-total">from {money(chosen.reduce((n, c) => n + c.priceMinor, 0), salon.currency)}</Mono>
+            </View>
+          )}
+          <Button label={ready ? "See open times" : draft.serviceIds.length === 0 ? "Pick a service" : "See open times"} onPress={() => router.push(`/s/${slug}/time`)} disabled={!ready} testID="see-times" />
+        </>
+      }
+    >
+      <BackLink onPress={() => (router.canGoBack() ? router.back() : router.replace(`/s/${slug}`))} />
       <Display size={34}>What are we doing?</Display>
 
       {anyHome && (
@@ -83,6 +95,7 @@ export default function PickBarberAndService() {
       )}
 
       <Section title="Service">
+        {services.isPending && <Skeleton rows={3} />}
         {services.data
           ?.filter((s) => s.kind === "main")
           .map((s) => (
@@ -126,8 +139,6 @@ export default function PickBarberAndService() {
           );
         })}
       </Section>
-
-      <Button label="See open times" onPress={() => router.push(`/s/${slug}/time`)} disabled={!ready} testID="see-times" />
     </Screen>
   );
 }

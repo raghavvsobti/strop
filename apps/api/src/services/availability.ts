@@ -1,5 +1,7 @@
 import {
   daySlots,
+  type DayAvailabilityInput,
+  type Interval,
   DAY,
   type Place,
   quote,
@@ -42,6 +44,8 @@ export interface StaffOption {
   staff: StaffRow;
   quote: Quote;
   slots: Slot[];
+  /** Start times inside working hours that are already taken. */
+  taken: number[];
   home?: HomeProfile;
 }
 
@@ -61,7 +65,7 @@ export async function availability(
   q: AvailabilityQuery,
   rules: SlotRules,
   now = Date.now(),
-  opts: { ignoreLeadTime?: boolean } = {},
+  opts: { ignoreLeadTime?: boolean; ignoreBusy?: Interval } = {},
 ): Promise<Availability> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(q.date)) throw badRequest("invalid_date", "Date must be YYYY-MM-DD");
   const branch = await mainBranch(db);
@@ -122,8 +126,10 @@ export async function availability(
       throw e;
     }
     const sched = await staffSchedule(db, s.id, from, to);
-    const busy = await personBusy(db, s.user_id, from, to);
-    const slots = daySlots({
+    const allBusy = await personBusy(db, s.user_id, from, to);
+    const skip = opts.ignoreBusy;
+    const busy = skip ? allBusy.filter((b) => !(b.start === skip.start && b.end === skip.end)) : allBusy;
+    const slotInput: DayAvailabilityInput = {
       date: q.date,
       timezone: branch.timezone,
       openingHours: q.place === "home" ? home!.homeHours : hours,
@@ -137,8 +143,11 @@ export async function availability(
       afterMin: price.afterMin,
       rules: opts.ignoreLeadTime ? { ...rules, leadTimeMin: 0, stepMin: 5 } : rules,
       now,
-    });
-    options.push({ staff: s, quote: price, slots, home });
+    };
+    const slots = daySlots(slotInput);
+    const open = new Set(slots.map((x) => x.start));
+    const taken = daySlots({ ...slotInput, busy: [] }).map((x) => x.start).filter((t) => !open.has(t));
+    options.push({ staff: s, quote: price, slots, taken, home });
   }
   return { branch, options, excluded };
 }

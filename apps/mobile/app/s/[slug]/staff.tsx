@@ -6,7 +6,8 @@ import { money, todayIn } from "../../../src/state/time";
 import { DateTime } from "luxon";
 import { SPACE } from "../../../src/theme/tokens";
 import { ApptActions } from "../../../src/ui/ApptActions";
-import { Body, Button, Choice, Display, ErrorNote, Hairline, Loading, Mono, Note, Screen } from "../../../src/ui/kit";
+import { BackLink, Body, Button, Choice, Display, ErrorNote, Hairline, Mono, Note, Screen, Skeleton } from "../../../src/ui/kit";
+import { Earnings } from "../../../src/ui/Earnings";
 import { WalkIn } from "../../../src/ui/WalkIn";
 
 /** The barber's day: requests to answer, the chair schedule, walk-ins and what he is owed. */
@@ -21,6 +22,7 @@ export default function StaffToday() {
   const ledger = useLedger(slug);
   const policies = usePolicies(slug);
   const [walkIn, setWalkIn] = useState(false);
+  const [tab, setTab] = useState<"chair" | "earnings">("chair");
 
   if (!signedIn) {
     return (
@@ -38,10 +40,23 @@ export default function StaffToday() {
 
   return (
     <Screen>
-      <Body tone="accent" accessibilityRole="link" onPress={() => router.replace("/")}>
-        Accounts
-      </Body>
+      <BackLink label="Accounts" onPress={() => router.replace("/")} />
       <Display size={36}>{me?.length === 1 ? `${me[0]!.name}'s chair` : "Today"}</Display>
+      {me?.length === 1 && (
+        <View style={{ flexDirection: "row", gap: SPACE(1) }} accessibilityRole="tablist">
+          {(["chair", "earnings"] as const).map((k) => (
+            <View key={k} style={{ flex: 1 }}>
+              <Choice selected={tab === k} onPress={() => setTab(k)} label={k === "chair" ? "Chair" : "Earnings"} testID={`tab-${k}`}>
+                <Body weight="semi">{k === "chair" ? "Chair" : "Earnings"}</Body>
+              </Choice>
+            </View>
+          ))}
+        </View>
+      )}
+      {tab === "earnings" && me?.length === 1 ? (
+        <Earnings slug={slug} staffId={me[0]!.id} zone={zone} currency={salon.currency} />
+      ) : (
+        <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE(1) }}>
         {[0, 1, 2, 3, 4, 5, 6].map((o) => {
           const d = DateTime.fromISO(todayIn(zone), { zone }).plus({ days: o });
@@ -68,7 +83,7 @@ export default function StaffToday() {
         </View>
       )}
       <Hairline />
-      {cal.isPending && <Loading />}
+      {cal.isPending && <Skeleton rows={3} height={120} />}
       <ErrorNote error={cal.error} />
       {requests.length > 0 && <Body weight="semi">Home visit requests</Body>}
       {requests.map((a) => (
@@ -83,6 +98,8 @@ export default function StaffToday() {
       {rest.map((a) => (
         <ApptActions key={a.id} slug={slug} a={a} zone={zone} collectHome={collectHome} />
       ))}
+        </>
+      )}
     </Screen>
   );
 }

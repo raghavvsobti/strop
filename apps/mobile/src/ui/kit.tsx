@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -15,7 +15,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, { Defs, Line, Pattern, Rect } from "react-native-svg";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSpring, withTiming } from "react-native-reanimated";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeProvider";
 import { FONTS, RADIUS, SPACE } from "../theme/tokens";
 
@@ -53,15 +54,82 @@ export function Mono({ size = 15, tone, style, ...p }: TextProps & { size?: numb
   );
 }
 
-export function Screen({ children, scroll = true, padded = true, maxWidth = 720 }: { children: ReactNode; scroll?: boolean; padded?: boolean; maxWidth?: number }) {
+export function Screen({
+  children,
+  scroll = true,
+  padded = true,
+  maxWidth = 720,
+  footer,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  padded?: boolean;
+  maxWidth?: number;
+  /** Stays at the bottom of the screen: the main action never scrolls away. */
+  footer?: ReactNode;
+}) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const inner = <View style={{ padding: padded ? SPACE(3) : 0, gap: SPACE(3), maxWidth, width: "100%", alignSelf: "center" }}>{children}</View>;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.ground }} edges={["top", "left", "right"]}>
-      {scroll ? <ScrollView contentContainerStyle={{ paddingBottom: SPACE(6) }} keyboardShouldPersistTaps="handled">{inner}</ScrollView> : inner}
+      {scroll ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: SPACE(footer ? 3 : 6) }} keyboardShouldPersistTaps="handled">
+          {inner}
+        </ScrollView>
+      ) : (
+        inner
+      )}
+      {footer && (
+        <View style={{ borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.ground, paddingHorizontal: SPACE(3), paddingTop: SPACE(1.5), paddingBottom: SPACE(1.5) + insets.bottom }}>
+          <View style={{ maxWidth: maxWidth - SPACE(6), width: "100%", alignSelf: "center", gap: SPACE(1) }}>{footer}</View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
+
+/** Content eases up into place on arrival. Holds still under reduced motion. */
+export function Rise({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withDelay(delay, withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
+  }, [delay, p]);
+  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 10 }] }));
+  return <Animated.View style={[{ gap: SPACE(3) }, style]}>{children}</Animated.View>;
+}
+
+/** Placeholder rows while data loads, in the shape of what is coming. */
+export function Skeleton({ rows = 3, height = 56 }: { rows?: number; height?: number }) {
+  const t = useTheme();
+  const o = useSharedValue(0.5);
+  useEffect(() => {
+    o.value = withRepeat(withTiming(1, { duration: 700, reduceMotion: ReduceMotion.System }), -1, true);
+  }, [o]);
+  const style = useAnimatedStyle(() => ({ opacity: o.value }));
+  return (
+    <Animated.View style={[{ gap: SPACE(1) }, style]} accessibilityLabel="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={{ height, borderRadius: RADIUS.card, backgroundColor: t.raised }} />
+      ))}
+    </Animated.View>
+  );
+}
+
+export function BackLink({ label = "Back", onPress }: { label?: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} hitSlop={12} style={{ flexDirection: "row", alignItems: "center", gap: SPACE(0.75), alignSelf: "flex-start", minHeight: 28 }}>
+      <Svg width={10} height={16} aria-hidden>
+        <Line x1={8} y1={2} x2={2} y2={8} stroke={t.accent} strokeWidth={1.75} strokeLinecap="square" />
+        <Line x1={2} y1={8} x2={8} y2={14} stroke={t.accent} strokeWidth={1.75} strokeLinecap="square" />
+      </Svg>
+      <Body tone="accent" weight="medium">{label}</Body>
+    </Pressable>
+  );
+}
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function Hairline({ style }: { style?: ViewStyle }) {
   const t = useTheme();
@@ -85,28 +153,39 @@ export function Button({
 }) {
   const t = useTheme();
   const primary = kind === "primary";
+  const scale = useSharedValue(1);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const spring = { damping: 22, stiffness: 420, reduceMotion: ReduceMotion.System };
   return (
-    <Pressable
+    <AnimatedPressable
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       disabled={disabled || busy}
+      onPressIn={() => {
+        scale.value = withSpring(0.97, spring);
+      }}
+      onPressOut={() => {
+        scale.value = withSpring(1, spring);
+      }}
       onPress={() => {
         if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
         onPress();
       }}
-      style={({ pressed }) => ({
-        minHeight: 52,
-        paddingHorizontal: SPACE(2.5),
-        borderRadius: RADIUS.control,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: primary ? t.accent : "transparent",
-        borderWidth: kind === "secondary" ? 1 : 0,
-        borderColor: t.line,
-        opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
-        transform: [{ scale: pressed ? 0.985 : 1 }],
-      })}
+      style={[
+        {
+          minHeight: 52,
+          paddingHorizontal: SPACE(2.5),
+          borderRadius: RADIUS.control,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: primary ? t.accent : "transparent",
+          borderWidth: kind === "secondary" ? 1 : 0,
+          borderColor: t.line,
+          opacity: disabled ? 0.45 : 1,
+        },
+        pressStyle,
+      ]}
     >
       {busy ? (
         <ActivityIndicator color={primary ? t.onAccent : t.ink} />
@@ -115,7 +194,7 @@ export function Button({
           {label}
         </Body>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -247,6 +326,7 @@ export function Field({
           borderColor: t.line,
           borderRadius: RADIUS.control,
           paddingHorizontal: SPACE(1.5),
+          paddingVertical: rest.multiline ? SPACE(1.5) : 0,
           color: t.ink,
           backgroundColor: t.surface,
           fontFamily: FONTS.text,

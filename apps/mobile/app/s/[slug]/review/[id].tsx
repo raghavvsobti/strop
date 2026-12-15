@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useAppointment, useAppointmentAction } from "../../../../src/api/hooks";
-import { Body, Button, Display, ErrorNote, Field, Loading, Screen } from "../../../../src/ui/kit";
+import { BackLink, Body, Button, Display, ErrorNote, Field, Loading, Screen } from "../../../../src/ui/kit";
 import { CombRating } from "../../../../src/ui/marks";
 
 export default function Review() {
@@ -19,9 +19,7 @@ export default function Review() {
 
   return (
     <Screen>
-      <Body tone="accent" accessibilityRole="link" onPress={() => router.back()}>
-        Back
-      </Body>
+      <BackLink onPress={() => router.back()} />
       <Display size={34}>How was {a.staff.name}?</Display>
       {hadCut && <CombRating label="Cut" value={cut} onChange={setCut} />}
       {hadBeard && <CombRating label="Beard" value={beard} onChange={setBeard} />}

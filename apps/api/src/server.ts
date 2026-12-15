@@ -11,6 +11,7 @@ import { type Db, withTx } from "./db.js";
 import { AppError, badRequest, fromPg } from "./errors.js";
 import { calendar, getPolicies, incomeReport, ledger, setPolicy, setTheme } from "./services/admin.js";
 import { availability } from "./services/availability.js";
+import { addBarber, addService, earnings, evaluation, listAllServices, listTeam, staffProfile, updateBarber, updateService } from "./services/manage.js";
 import {
   appointmentDto,
   cancel,
@@ -18,6 +19,7 @@ import {
   confirm,
   createHold,
   recordPayment,
+  reschedule,
   review,
   walkIn,
 } from "./services/booking.js";
@@ -189,6 +191,7 @@ export function buildServer(pool: pg.Pool) {
           staffName: o.staff.display_name,
           quote: o.quote,
           slots: o.slots.map((s) => new Date(s.start).toISOString()),
+          taken: o.taken.map((t) => new Date(t).toISOString()),
         })),
         excluded: result.excluded,
       };
@@ -313,6 +316,67 @@ export function buildServer(pool: pg.Pool) {
   app.put("/v1/salons/:slug/theme", async (req) => {
     const body = parse(z.object({ base: z.string(), accent: z.string().optional() }), req.body);
     return scoped(req, (db, t, a) => setTheme(db, t, a, body));
+  });
+
+  // ------------------------------------------------------------ profiles, evaluation, team, services
+
+  app.get("/v1/salons/:slug/staff/:id", async (req) => scoped(req, (db) => staffProfile(db, (req.params as { id: string }).id)));
+
+  app.post("/v1/salons/:slug/appointments/:id/reschedule", async (req) => {
+    const body = parse(z.object({ start: z.string().datetime({ offset: true }) }), req.body);
+    return scoped(req, (db, t, a) => reschedule(db, t, a, parse(SlugId, req.params).id, body));
+  });
+
+  const Range = z.object({ from: z.string(), to: z.string() });
+  app.get("/v1/salons/:slug/reports/evaluation", async (req) => {
+    const q = parse(Range, req.query);
+    return scoped(req, (db, _t, a) => evaluation(db, a, q.from, q.to));
+  });
+  app.get("/v1/salons/:slug/staff/:id/earnings", async (req) => {
+    const q = parse(Range, req.query);
+    return scoped(req, (db, _t, a) => earnings(db, a, (req.params as { id: string }).id, q.from, q.to));
+  });
+
+  const Shift = { days: z.array(z.number().int().min(1).max(7)).min(1), from: z.string(), to: z.string() };
+  app.get("/v1/salons/:slug/team", async (req) => scoped(req, (db, _t, a) => listTeam(db, a)));
+  app.post("/v1/salons/:slug/team", async (req, reply) => {
+    const body = parse(
+      z.object({ name: z.string().min(1).max(60), phone: z.string(), commissionPercent: z.number().min(0).max(100), ...Shift, serviceIds: z.array(z.string().uuid()).optional() }),
+      req.body,
+    );
+    return reply.status(201).send(await scoped(req, (db, t, a) => addBarber(db, t, a, body)));
+  });
+  app.patch("/v1/salons/:slug/team/:id", async (req) => {
+    const body = parse(
+      z.object({
+        commissionPercent: z.number().min(0).max(100).optional(),
+        active: z.boolean().optional(),
+        days: Shift.days.optional(),
+        from: z.string().optional(),
+        to: z.string().optional(),
+        serviceIds: z.array(z.string().uuid()).optional(),
+      }),
+      req.body,
+    );
+    return scoped(req, (db, t, a) => updateBarber(db, t, a, (req.params as { id: string }).id, body));
+  });
+
+  const ServiceBody = z.object({
+    name: z.string().min(1).max(60),
+    kind: z.enum(["main", "addon"]),
+    durationMin: z.number().int().min(5).max(480),
+    priceMinor: z.number().int().min(0),
+    bufferMin: z.number().int().min(0).max(120).optional(),
+    bookableAlone: z.boolean().optional(),
+  });
+  app.get("/v1/salons/:slug/manage/services", async (req) => scoped(req, (db, _t, a) => listAllServices(db, a)));
+  app.post("/v1/salons/:slug/manage/services", async (req, reply) => {
+    const body = parse(ServiceBody, req.body);
+    return reply.status(201).send(await scoped(req, (db, t, a) => addService(db, t, a, body)));
+  });
+  app.patch("/v1/salons/:slug/manage/services/:id", async (req) => {
+    const body = parse(ServiceBody.partial().extend({ active: z.boolean().optional() }), req.body);
+    return scoped(req, (db, _t, a) => updateService(db, a, (req.params as { id: string }).id, body));
   });
 
   return app;

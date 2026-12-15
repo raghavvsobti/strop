@@ -2,9 +2,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { useAppointment, useAppointmentAction, useSalon } from "../../../../src/api/hooks";
+import { useDraft } from "../../../../src/state/draft";
 import { clock, dayLabel, meridiem, money, STATUS_LABEL } from "../../../../src/state/time";
 import { SPACE } from "../../../../src/theme/tokens";
-import { Body, Button, Display, ErrorNote, Hairline, Loading, Mono, Note, Screen } from "../../../../src/ui/kit";
+import { BackLink, Body, Button, Display, ErrorNote, Hairline, Loading, Mono, Note, Screen } from "../../../../src/ui/kit";
 import { LineField } from "../../../../src/ui/LineField";
 
 export default function Visit() {
@@ -14,6 +15,7 @@ export default function Visit() {
   const appt = useAppointment(slug, id);
   const action = useAppointmentAction(slug);
   const [askCancel, setAskCancel] = useState(false);
+  const { reset, update } = useDraft();
 
   if (!appt.data) return <Screen><Loading /><ErrorNote error={appt.error} /></Screen>;
   const a = appt.data;
@@ -29,9 +31,7 @@ export default function Visit() {
 
   return (
     <Screen>
-      <Body tone="accent" accessibilityRole="link" onPress={() => router.replace(`/s/${slug}`)}>
-        {salon.name}
-      </Body>
+      <BackLink label={salon.name} onPress={() => router.replace(`/s/${slug}`)} />
       <LineField height={150} parting={{ x: 0.5, y: 0.5 }} part={fresh ? 0.35 : 0.2} />
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: SPACE(1) }}>
         <Mono size={72} testID="visit-time">{clock(a.start, zone)}</Mono>
@@ -52,7 +52,22 @@ export default function Visit() {
       {a.feeMinor > 0 && <Note>A fee of {money(a.feeMinor, a.currency)} applies to this booking under the salon's policy.</Note>}
       <ErrorNote error={action.error} />
 
-      {upcoming && !askCancel && <Button kind="secondary" label="Cancel booking" onPress={() => setAskCancel(true)} testID="cancel-booking" />}
+      {(a.status === "booked" || a.status === "requested") && !askCancel && (
+        <Button kind="secondary" label="Move to another time" onPress={() => router.push(`/s/${slug}/time?move=${a.id}`)} testID="move-booking" />
+      )}
+      {upcoming && !askCancel && <Button kind="quiet" label="Cancel booking" onPress={() => setAskCancel(true)} testID="cancel-booking" />}
+      {a.status === "completed" && (
+        <Button
+          kind="secondary"
+          label={`Book ${a.staff.name} again`}
+          testID="rebook"
+          onPress={() => {
+            reset();
+            update({ staff: a.staff.id, serviceIds: a.items.map((i) => i.serviceId) });
+            router.push(`/s/${slug}/book`);
+          }}
+        />
+      )}
       {askCancel && (
         <View style={{ gap: SPACE(1) }}>
           <Body weight="medium">
