@@ -10,7 +10,7 @@ services:
     branch: main
     autoDeployTrigger: "off"
     buildCommand: >-
-      npx --yes pnpm@10.28.0 install --frozen-lockfile --filter @strop/api... &&
+      npx --yes pnpm@10.28.0 install --frozen-lockfile --filter @strop/api... --config.node-linker=isolated &&
       npx --yes pnpm@10.28.0 --filter @strop/domain build &&
       npx --yes pnpm@10.28.0 --filter @strop/api build
     startCommand: node apps/api/dist/index.js

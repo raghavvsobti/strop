@@ -53,7 +53,7 @@ jobs:
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
-      - run: pnpm install --frozen-lockfile --filter @strop/api...
+      - run: pnpm install --frozen-lockfile --filter @strop/api... --config.node-linker=isolated
       - run: pnpm --filter @strop/domain build
       - run: pnpm --filter @strop/api build
       - run: pnpm --filter @strop/api test
@@ -149,7 +149,7 @@ jobs:
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - if: steps.ready.outputs.go == 'true'
         run: |
-          pnpm install --frozen-lockfile --filter @strop/api...
+          pnpm install --frozen-lockfile --filter @strop/api... --config.node-linker=isolated
           pnpm --filter @strop/domain build
           pnpm --filter @strop/api build
       - name: Update the production database

@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: |
-          pnpm install --frozen-lockfile --filter @strop/api...
+          pnpm install --frozen-lockfile --filter @strop/api... --config.node-linker=isolated
           pnpm --filter @strop/domain build
           pnpm --filter @strop/api build
       - env:
