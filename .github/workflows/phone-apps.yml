@@ -25,11 +25,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: phone-apps-${{ github.ref }}
-  # A newer request replaces one still building.
-  cancel-in-progress: true
-
 env:
   PNPM_VERSION: 10.28.0
   NODE_VERSION: 22
@@ -38,6 +33,8 @@ env:
 jobs:
   android:
     name: Android APK
+    # Only a newer build request replaces one still building; ordinary pushes skip this job.
+    concurrency: { group: phone-android-${{ github.ref }}, cancel-in-progress: true }
     if: >-
       (github.event_name == 'workflow_dispatch' && (inputs.platform == 'android' || inputs.platform == 'both')) ||
       (github.event_name == 'push' && (contains(github.event.head_commit.message, '[apk]') || contains(github.event.head_commit.message, '[apps]')))
@@ -128,6 +125,8 @@ jobs:
 
   ios-test:
     name: iPhone simulator test
+    # Only a newer build request replaces one still building; ordinary pushes skip this job.
+    concurrency: { group: phone-ios-${{ github.ref }}, cancel-in-progress: true }
     if: >-
       (github.event_name == 'workflow_dispatch' && (inputs.platform == 'ios' || inputs.platform == 'both')) ||
       (github.event_name == 'push' && (contains(github.event.head_commit.message, '[ipa]') || contains(github.event.head_commit.message, '[apps]')))
@@ -194,6 +193,8 @@ jobs:
 
   ios-ipa:
     name: iPhone IPA
+    # Only a newer build request replaces one still building; ordinary pushes skip this job.
+    concurrency: { group: phone-ios-ipa-${{ github.ref }}, cancel-in-progress: true }
     needs: ios-test
     runs-on: macos-latest
     timeout-minutes: 90
