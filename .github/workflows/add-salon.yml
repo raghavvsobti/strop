@@ -1,0 +1,35 @@
+name: Add a salon
+
+# Creates a salon or master barber account in production from a file in the salons folder.
+# Run it from GitHub: Actions, Add a salon, Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "Salon file, for example salons/my-salon.json"
+        required: true
+        default: salons/example-salon.json
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.28.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: |
+          pnpm install --frozen-lockfile --filter @strop/api...
+          pnpm --filter @strop/domain build
+          pnpm --filter @strop/api build
+      - name: Create the salon
+        env:
+          DATABASE_OWNER_URL: ${{ secrets.DATABASE_OWNER_URL }}
+          SALON_FILE: ${{ inputs.file }}
+        run: |
+          case "$SALON_FILE" in salons/*.json) ;; *) echo "::error::Pick a .json file inside the salons folder"; exit 1;; esac
+          node apps/api/dist/scripts/create-salon.js "$SALON_FILE"

@@ -1,14 +1,28 @@
 import pg from "pg";
 
-/** Fresh test database for every run: drop, create, migrate, seed. */
+/**
+ * Fresh test database for every run, owned by a non-superuser with CREATEROLE,
+ * which is what managed PostgreSQL gives you. Migrations and seed run as that owner.
+ */
 export default async function setup() {
-  const ownerUrl = process.env.TEST_DB_BASE ?? "postgres://postgres@/strop_test?host=/tmp";
-  const admin = new pg.Client({ connectionString: ownerUrl.replace("/strop_test", "/postgres") });
+  const adminUrl = process.env.TEST_DB_ADMIN!;
+  const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   await admin.query("DROP DATABASE IF EXISTS strop_test WITH (FORCE)");
-  await admin.query("CREATE DATABASE strop_test");
+  const owner = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'strop_owner'");
+  if (owner.rowCount === 0) {
+    await admin.query("CREATE ROLE strop_owner LOGIN CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'test-owner-password'");
+  }
+  // Roles live across the whole server. If an earlier local setup created them as a
+  // superuser, let the owner manage them, as it would after creating them itself.
+  for (const role of ["strop_app", "strop_definer"]) {
+    const r = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role]);
+    if (r.rowCount) await admin.query(`GRANT ${role} TO strop_owner WITH ADMIN OPTION, INHERIT FALSE, SET TRUE`);
+  }
+  await admin.query("CREATE DATABASE strop_test OWNER strop_owner");
   await admin.end();
-  process.env.DATABASE_OWNER_URL = ownerUrl;
+
+  const ownerUrl = process.env.DATABASE_OWNER_URL!;
   const { migrate } = await import("../src/scripts/migrate.js");
   const { seed } = await import("../src/scripts/seed.js");
   await migrate(ownerUrl, () => {});

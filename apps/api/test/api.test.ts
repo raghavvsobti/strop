@@ -3,7 +3,7 @@ import { withTx } from "../src/db.js";
 import { loadAccess, loadTenant } from "../src/context.js";
 import { walkIn } from "../src/services/booking.js";
 import { localInstant } from "@strop/domain";
-import { app, call, DEMO, ids, key, login, nextWeekday, owner, pool } from "./helpers.js";
+import { admin, app, call, DEMO, ids, key, login, nextWeekday, pool } from "./helpers.js";
 
 const P = DEMO.phones;
 let S: Awaited<ReturnType<typeof ids>>;
@@ -18,7 +18,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   await pool.end();
-  await owner.end();
+  await admin.end();
 });
 
 const at = (time: string, date = thursday) => new Date(localInstant(date, time, DEMO.zone)).toISOString();
@@ -132,7 +132,7 @@ describe("salon booking", () => {
     // (when the winner committed first). Both mean no double booking.
     const loser = a.status === 409 ? a.body.code : b.body.code;
     expect(["slot_taken", "slot_unavailable"]).toContain(loser);
-    const rows = await owner.query(
+    const rows = await admin.query(
       "SELECT count(*)::int AS n FROM appointment WHERE staff_id = $1 AND service_start = $2 AND status = 'held'",
       [S.staff["halden:Tomas"], at("15:00")],
     );
@@ -171,7 +171,7 @@ describe("salon booking", () => {
 
   it("releases an expired hold", async () => {
     const hold = await call("POST", `${H}/appointments`, sam, { serviceIds: [S.services["halden:Cut"]], staff: S.staff["halden:Kenji"], start: at("14:00"), idempotencyKey: key() });
-    await owner.query("UPDATE appointment SET hold_expires_at = now() - interval '1 minute' WHERE id = $1", [hold.body.id]);
+    await admin.query("UPDATE appointment SET hold_expires_at = now() - interval '1 minute' WHERE id = $1", [hold.body.id]);
     const late = await call("POST", `${H}/appointments/${hold.body.id}/confirm`, sam);
     expect(late.body.code).toBe("hold_expired");
     const again = await call("POST", `${H}/appointments`, lena, { serviceIds: [S.services["halden:Cut"]], staff: S.staff["halden:Kenji"], start: at("14:00"), idempotencyKey: key() });
@@ -192,7 +192,7 @@ describe("master barber across accounts", () => {
   });
 
   it("the database refuses an overlap even if the API check is skipped", async () => {
-    const r = await owner.query(
+    const r = await admin.query(
       `SELECT a.staff_user_id, a.period, t.id AS solo, s.id AS staff, b.id AS branch, c.id AS cust
          FROM appointment a, tenant t, staff s, branch b, customer c
         WHERE a.status = 'held' AND a.service_start = $1 AND t.slug = 'idris-cuts' AND s.tenant_id = t.id AND b.tenant_id = t.id
@@ -200,9 +200,9 @@ describe("master barber across accounts", () => {
       [at("16:00")],
     );
     const row = r.rows[0];
-    const soloCust = await owner.query("INSERT INTO customer (tenant_id, name) VALUES ($1, 'X') RETURNING id", [row.solo]);
+    const soloCust = await admin.query("INSERT INTO customer (tenant_id, name) VALUES ($1, 'X') RETURNING id", [row.solo]);
     await expect(
-      owner.query(
+      admin.query(
         `INSERT INTO appointment (tenant_id, branch_id, staff_id, staff_user_id, customer_id, period, service_start, service_end, status, source, services_minor, total_minor, currency)
          VALUES ($1,$2,$3,$4,$5,$6, lower($6::tstzrange), upper($6::tstzrange), 'booked', 'app', 1, 1, 'USD')`,
         [row.solo, row.branch, row.staff, row.staff_user_id, soloCust.rows[0].id, row.period],
@@ -275,7 +275,7 @@ describe("policies", () => {
     expect(ok.body.staff).toHaveLength(1); // a barber sees only himself
     expect(ok.body.staff[0].effective["home.salonShare"]).toEqual({ kind: "percent", bps: 1500 });
     expect((await put(tomas, { ...tomasShare, staffId: S.staff["halden:Idris"] })).status).toBe(403);
-    const audit = await owner.query("SELECT count(*)::int AS n FROM audit_log WHERE entity = 'policy'");
+    const audit = await admin.query("SELECT count(*)::int AS n FROM audit_log WHERE entity = 'policy'");
     expect(audit.rows[0].n).toBeGreaterThanOrEqual(2);
   });
 
@@ -303,7 +303,7 @@ describe("policies", () => {
 describe("staff tools", () => {
   it("adds a walk-in inside the shift and refuses one outside it", async () => {
     const tenant = await loadTenant(pool, "halden");
-    const mayaId = (await owner.query("SELECT id FROM app_user WHERE phone = $1", [P.owner])).rows[0].id;
+    const mayaId = (await admin.query("SELECT id FROM app_user WHERE phone = $1", [P.owner])).rows[0].id;
     const run = (time: string) =>
       withTx(pool, { tenantId: tenant.id, userId: mayaId }, async (db) =>
         walkIn(db, tenant, await loadAccess(db, mayaId), { staffId: S.staff["halden:Tomas"], serviceIds: [S.services["halden:Cut"]], name: "Walk-in Joe" }, localInstant(thursday, time, DEMO.zone)),

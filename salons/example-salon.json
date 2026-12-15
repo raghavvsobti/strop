@@ -1,0 +1,47 @@
+{
+  "name": "Example Barbers",
+  "slug": "example",
+  "kind": "salon",
+  "timezone": "Asia/Dubai",
+  "currency": "AED",
+  "address": "Shop 4, Example Street, Dubai",
+  "theme": { "base": "ink" },
+  "owner": { "phone": "+971500000001", "name": "Owner Name" },
+  "hours": [
+    { "days": [1, 2, 3, 4, 5, 6], "opens": "10:00", "closes": "22:00" },
+    { "days": [7], "opens": "14:00", "closes": "22:00" }
+  ],
+  "services": [
+    { "name": "Cut", "kind": "main", "durationMin": 30, "price": 60 },
+    { "name": "Cut + beard", "kind": "main", "durationMin": 45, "price": 90 },
+    { "name": "Beard", "kind": "addon", "durationMin": 20, "price": 40, "bookableAlone": true },
+    { "name": "Facial", "kind": "addon", "durationMin": 25, "price": 70, "bookableAlone": false }
+  ],
+  "barbers": [
+    {
+      "name": "Ali",
+      "phone": "+971500000011",
+      "commissionPercent": 60,
+      "shifts": [{ "days": [1, 2, 3, 4, 5, 6], "from": "10:00", "to": "18:00" }],
+      "homeVisits": {
+        "lat": 25.2048,
+        "lng": 55.2708,
+        "radiusKm": 10,
+        "calloutFee": 50,
+        "minOrder": 60,
+        "travelMin": 30,
+        "hours": [{ "days": [1, 2, 3, 4, 5, 6], "opens": "09:00", "closes": "21:00" }]
+      }
+    },
+    {
+      "name": "Omar",
+      "phone": "+971500000012",
+      "shifts": [{ "days": [2, 3, 4, 5, 6, 7], "from": "14:00", "to": "22:00" }],
+      "services": ["Cut", "Cut + beard", "Beard"]
+    }
+  ],
+  "policies": {
+    "home.salonShare": { "kind": "percent", "bps": 2000 },
+    "collect.home": "barber"
+  }
+}

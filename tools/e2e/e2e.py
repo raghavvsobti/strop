@@ -15,7 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 
 WEB = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8081"
 API = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:4000"
-SHOTS = "/home/claude/strop-app/tools/e2e/shots"
+SHOTS = str(__import__("pathlib").Path(__file__).resolve().parent / "shots")
 ZONE = ZoneInfo("America/New_York")
 PHONES = {"sam": "+15550100021", "maya": "+15550100001", "lena": "+15550100022"}
 errors: list[str] = []

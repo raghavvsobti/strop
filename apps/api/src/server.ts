@@ -49,6 +49,7 @@ export function buildServer(pool: pg.Pool) {
   });
   app.register(cors, {
     origin: config.corsOrigins.includes("*") ? true : config.corsOrigins,
+    credentials: false,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["content-type", "authorization"],
     maxAge: 600,
@@ -76,7 +77,14 @@ export function buildServer(pool: pg.Pool) {
     return withTx(pool, { tenantId: tenant.id, userId }, async (db) => fn(db, tenant, await loadAccess(db, userId)));
   }
 
-  app.get("/health", async () => ({ ok: true }));
+  app.get("/health", async (_req, reply) => {
+    try {
+      await pool.query("SELECT 1");
+      return { ok: true, version: config.version };
+    } catch {
+      return reply.status(503).send({ ok: false, version: config.version, problem: "database" });
+    }
+  });
 
   // ------------------------------------------------------------ auth
 

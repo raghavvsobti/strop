@@ -1,0 +1,173 @@
+name: CI and deploy
+
+# Every push and pull request runs the checks. A push to main that passes them
+# updates the production database and then deploys the API on Render.
+# The two websites deploy through Vercel's own GitHub connection.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PNPM_VERSION: 10.28.0
+  NODE_VERSION: 22
+
+jobs:
+  checks:
+    name: Types and rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @strop/domain build
+      - run: pnpm -r typecheck
+      - run: pnpm --filter @strop/domain test
+
+  api-tests:
+    name: API against PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DB_ADMIN: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile --filter @strop/api...
+      - run: pnpm --filter @strop/domain build
+      - run: pnpm --filter @strop/api build
+      - run: pnpm --filter @strop/api test
+
+  app-builds:
+    name: App bundles (web, iOS, Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @strop/domain build
+      - name: Web build
+        working-directory: apps/mobile
+        run: npx expo export -p web --output-dir dist
+        env: { EXPO_OFFLINE: "1", CI: "1", EXPO_PUBLIC_API_URL: "https://api.example.invalid" }
+      - name: iOS and Android JavaScript bundles
+        working-directory: apps/mobile
+        run: npx expo export -p ios -p android --output-dir dist-native
+        env: { EXPO_OFFLINE: "1", CI: "1", EXPO_PUBLIC_API_URL: "https://api.example.invalid" }
+
+  e2e:
+    name: Browser run
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DB_ADMIN: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @strop/domain build
+      - run: pip install playwright==1.63.0 && python -m playwright install --with-deps chromium
+      - run: tools/e2e/run.sh
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-screenshots, path: tools/e2e/shots, if-no-files-found: ignore }
+      - name: API log
+        if: failure()
+        run: cat /tmp/api.log || true
+
+  deploy-api:
+    name: Deploy API
+    needs: [checks, api-tests, app-builds, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    concurrency: { group: deploy-production, cancel-in-progress: false }
+    env:
+      DATABASE_OWNER_URL: ${{ secrets.DATABASE_OWNER_URL }}
+      DATABASE_APP_PASSWORD: ${{ secrets.DATABASE_APP_PASSWORD }}
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      API_URL: ${{ vars.API_URL }}
+    steps:
+      - name: Check the deploy settings
+        id: ready
+        run: |
+          missing=""
+          for name in DATABASE_OWNER_URL DATABASE_APP_PASSWORD RENDER_DEPLOY_HOOK_URL API_URL; do
+            [ -z "${!name}" ] && missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Not deploying yet. Add these in GitHub, Settings, Environments, production:$missing"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - if: steps.ready.outputs.go == 'true'
+        run: |
+          pnpm install --frozen-lockfile --filter @strop/api...
+          pnpm --filter @strop/domain build
+          pnpm --filter @strop/api build
+      - name: Update the production database
+        if: steps.ready.outputs.go == 'true'
+        run: node apps/api/dist/scripts/migrate.js
+      - name: Ask Render to deploy
+        if: steps.ready.outputs.go == 'true'
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+      - name: Wait for the new version to answer
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          for i in $(seq 1 60); do
+            body=$(curl -fsS "${API_URL%/}/health" || true)
+            if echo "$body" | grep -q "\"$GITHUB_SHA\""; then
+              echo "Live: $body"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The API did not report version $GITHUB_SHA within 15 minutes. Check the Render logs."
+          exit 1

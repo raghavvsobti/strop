@@ -5,7 +5,8 @@ import { DEMO } from "../src/scripts/seed.js";
 import { buildServer } from "../src/server.js";
 
 export const pool = createPool(process.env.DATABASE_URL);
-export const owner = new pg.Pool({ connectionString: process.env.DATABASE_OWNER_URL });
+/** Superuser connection, for test checks that look past row level security. */
+export const admin = new pg.Pool({ connectionString: process.env.TEST_DB_ADMIN!.replace(/\/postgres(\?|$)/, "/strop_test$1") });
 export const app = buildServer(pool);
 export { DEMO };
 
@@ -39,11 +40,11 @@ export function nextWeekday(weekday: number, minDays = 2): string {
 }
 
 export async function ids() {
-  const r = await owner.query(`
+  const r = await admin.query(`
     SELECT s.display_name, s.id, t.slug::text AS slug FROM staff s JOIN tenant t ON t.id = s.tenant_id`);
   const staff: Record<string, string> = {};
   for (const row of r.rows) staff[`${row.slug}:${row.display_name}`] = row.id;
-  const sv = await owner.query(`SELECT s.name, s.id, t.slug::text AS slug FROM service s JOIN tenant t ON t.id = s.tenant_id`);
+  const sv = await admin.query(`SELECT s.name, s.id, t.slug::text AS slug FROM service s JOIN tenant t ON t.id = s.tenant_id`);
   const services: Record<string, string> = {};
   for (const row of sv.rows) services[`${row.slug}:${row.name}`] = row.id;
   return { staff, services };

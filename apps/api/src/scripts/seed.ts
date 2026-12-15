@@ -48,6 +48,9 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
       `INSERT INTO tenant (kind, name, slug, plan_id, currency, theme) VALUES ('salon', 'Halden Barber Co.', 'halden', $1, 'USD', '{"base":"ink"}') RETURNING id`,
       [plan],
     );
+    // Row level security applies to the owner too: say which tenant the next rows belong to.
+    const useTenant = (tenantId: string) => q("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    await useTenant(t);
     const branch = await id(
       "INSERT INTO branch (tenant_id, name, timezone, address, phone) VALUES ($1, 'Halden', $2, '214 Avenue B, New York', '+15550100000') RETURNING id",
       [t, DEMO.zone],
@@ -109,6 +112,7 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
       `INSERT INTO tenant (kind, name, slug, plan_id, currency, theme) VALUES ('solo', 'Idris Cuts', 'idris-cuts', $1, 'USD', '{"base":"moss"}') RETURNING id`,
       [plan],
     );
+    await useTenant(solo);
     const soloBranch = await id("INSERT INTO branch (tenant_id, name, timezone) VALUES ($1, 'Idris Cuts', $2) RETURNING id", [solo, DEMO.zone]);
     for (let d = 1; d <= 7; d++) {
       await q("INSERT INTO opening_hours (tenant_id, branch_id, weekday, opens, closes) VALUES ($1,$2,$3,'08:00','22:00')", [solo, soloBranch, d]);
@@ -126,6 +130,7 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
 
     // ---------------------------------------------------------------- sample history
     if (opts.history !== false) {
+      await useTenant(t);
       const now = DateTime.fromJSDate(opts.now ?? new Date(), { zone: DEMO.zone });
       const customers = [
         await id("INSERT INTO customer (tenant_id, user_id, name, phone) VALUES ($1,$2,'Sam Reyes',$3) RETURNING id", [t, u.sam, P.sam]),

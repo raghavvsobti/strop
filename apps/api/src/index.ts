@@ -1,4 +1,10 @@
-import { config } from "./config.js";
+import { checkProductionConfig, config } from "./config.js";
+
+const problems = checkProductionConfig();
+if (problems.length) {
+  console.error("Strop API cannot start:\n- " + problems.join("\n- "));
+  process.exit(1);
+}
 import { createPool } from "./db.js";
 import { buildServer } from "./server.js";
 

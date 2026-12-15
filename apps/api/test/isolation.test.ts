@@ -1,14 +1,14 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { withTx } from "../src/db.js";
-import { owner, pool } from "./helpers.js";
+import { admin, pool } from "./helpers.js";
 
 afterAll(async () => {
   await pool.end();
-  await owner.end();
+  await admin.end();
 });
 
 async function tenantId(slug: string) {
-  return (await owner.query("SELECT id FROM tenant WHERE slug = $1", [slug])).rows[0].id as string;
+  return (await admin.query("SELECT id FROM tenant WHERE slug = $1", [slug])).rows[0].id as string;
 }
 
 describe("row level security", () => {
@@ -27,7 +27,7 @@ describe("row level security", () => {
   it("sees only its own tenant's rows", async () => {
     const halden = await tenantId("halden");
     const solo = await tenantId("idris-cuts");
-    const total = (await owner.query("SELECT count(*)::int AS n FROM customer")).rows[0].n;
+    const total = (await admin.query("SELECT count(*)::int AS n FROM customer")).rows[0].n;
     const a = await withTx(pool, { tenantId: halden, userId: null }, (db) => db.query("SELECT DISTINCT tenant_id FROM customer"));
     expect(a.rows.map((r) => r.tenant_id)).toEqual([halden]);
     const b = await withTx(pool, { tenantId: solo, userId: null }, (db) => db.query("SELECT count(*)::int AS n FROM customer"));

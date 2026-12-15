@@ -1,0 +1,31 @@
+name: Load demo salon
+
+# Adds the Halden Barber Co. and Idris Cuts demo accounts with a week of sample history.
+# For a demo or test database only. Do nothing if they already exist.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "demo" to load the demo salons into the production database'
+        required: true
+
+jobs:
+  seed:
+    if: inputs.confirm == 'demo'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.28.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: |
+          pnpm install --frozen-lockfile --filter @strop/api...
+          pnpm --filter @strop/domain build
+          pnpm --filter @strop/api build
+      - env:
+          DATABASE_OWNER_URL: ${{ secrets.DATABASE_OWNER_URL }}
+        run: node apps/api/dist/scripts/seed.js

@@ -28,6 +28,16 @@ export async function migrate(url = config.databaseOwnerUrl, log = console.log):
         throw new Error(`Migration ${f} failed: ${(e as Error).message}`);
       }
     }
+    // The API's login. Its password comes from the environment, never from a migration file.
+    const appPassword = process.env.DATABASE_APP_PASSWORD;
+    if (appPassword) {
+      if (appPassword.length < 16) throw new Error("DATABASE_APP_PASSWORD must be at least 16 characters");
+      await client.query(`ALTER ROLE strop_app WITH LOGIN PASSWORD ${client.escapeLiteral(appPassword)}`);
+      log("strop_app can log in");
+    } else {
+      const r = await client.query("SELECT rolcanlogin FROM pg_roles WHERE rolname = 'strop_app'");
+      if (!r.rows[0]?.rolcanlogin) log("warning: DATABASE_APP_PASSWORD is not set, so the API cannot log in yet");
+    }
   } finally {
     await client.end();
   }

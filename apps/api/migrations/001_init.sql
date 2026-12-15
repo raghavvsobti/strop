@@ -1,12 +1,14 @@
 -- Strop core schema. Runs as the database owner. The API connects as strop_app,
 -- which is not the owner and has no BYPASSRLS, so row level security always applies.
+-- strop_app is created without a login; the migration runner sets its password
+-- from DATABASE_APP_PASSWORD, so no password ever lives in this file.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 CREATE EXTENSION IF NOT EXISTS citext;
 
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'strop_app') THEN
-    CREATE ROLE strop_app LOGIN PASSWORD 'strop_app' NOSUPERUSER NOBYPASSRLS;
+    CREATE ROLE strop_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
   END IF;
 END $$;
 
