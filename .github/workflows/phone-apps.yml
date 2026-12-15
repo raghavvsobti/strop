@@ -98,6 +98,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with: { name: android-screenshots, path: phone-shots/android, if-no-files-found: ignore }
+      - name: Share screenshots on a branch
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/mobile/share-screenshots.sh phone-shots/android phone-screenshots-android
       - name: Backend log
         if: failure()
         run: cat /tmp/strop-api.log || true
@@ -187,6 +191,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with: { name: ios-screenshots, path: phone-shots/ios, if-no-files-found: ignore }
+      - name: Share screenshots on a branch
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/mobile/share-screenshots.sh phone-shots/ios phone-screenshots-ios
       - name: Backend log
         if: failure()
         run: cat /tmp/strop-api.log || true

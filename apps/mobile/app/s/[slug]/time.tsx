@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
+import { DateTime } from "luxon";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { api, type Appointment } from "../../../src/api/client";
@@ -29,7 +30,9 @@ export default function PickTime() {
   const days = useMemo(() => nextDays(zone, 14), [zone]);
   const openDays = new Set(salon.openingHours.map((h) => h.weekday));
   const [pickedDate, setPickedDate] = useState<string | null>(draft.date);
-  const date = pickedDate ?? days.find((d) => openDays.has(d.weekday))?.date ?? days[0]!.date;
+  // Moving a booking opens on its own day; a new booking opens on the first open day.
+  const movingDate = moving ? DateTime.fromISO(moving.start, { zone }).toISODate() : null;
+  const date = pickedDate ?? movingDate ?? days.find((d) => openDays.has(d.weekday))?.date ?? days[0]!.date;
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);

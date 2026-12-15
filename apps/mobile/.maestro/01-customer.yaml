@@ -25,6 +25,11 @@ name: Customer books a cut and gets a confirmation
     id: "book-a-chair"
 - tapOn:
     id: "service-Cut"
+- scrollUntilVisible:
+    element:
+      id: "pick-Idris"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "pick-Idris"
 - takeScreenshot: phone-03-pick-service
