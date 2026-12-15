@@ -49,3 +49,21 @@ The full step-by-step guide, in plain language, is the "Putting Strop on the int
 - The API logs in as `strop_app`, which cannot bypass row level security. Its password is set by the migration runner from `DATABASE_APP_PASSWORD`, never stored in a migration.
 - Cross-account checks run as `strop_definer`, a role that cannot log in.
 - Migrations run before the new API starts, so each migration must keep working with the previous API version.
+
+## Phone apps (APK and IPA)
+
+The workflow `.github/workflows/phone-apps.yml` builds them only when asked:
+
+- Put `[apk]` in a commit message for Android, `[ipa]` for iPhone, `[apps]` for both. Or run "Phone apps" from the Actions tab.
+- Each build is installed on an Android emulator or iPhone simulator and driven through three journeys (customer books, owner reads the calendar and barbers, barber reads his earnings) against a seeded backend on the runner. Screenshots are kept as run artifacts.
+- After the tests pass, the installable file is published as a pre-release:
+  - Android: `https://github.com/raghavvsobti/strop/releases/download/android-latest/strop.apk`
+  - iPhone: `https://github.com/raghavvsobti/strop/releases/download/ios-latest/Strop-unsigned.ipa`
+- Test builds show "Change server" on the first screen. Type the Render address there once the API is live, or set the repository variable `API_URL` so new builds start with it.
+
+The APK installs on any Android phone (allow installs from the browser when asked). It is signed with a test key; for Google Play, build through EAS (workflow "Phone app build").
+
+The IPA is unsigned. An iPhone only installs signed apps, so either:
+
+- sign it on a computer with your Apple ID using Sideloadly or AltStore (free Apple ID: the app runs for 7 days, then re-sign), or
+- join the Apple Developer Program and build through EAS for TestFlight (workflow "Phone app build", needs `EXPO_TOKEN`).
