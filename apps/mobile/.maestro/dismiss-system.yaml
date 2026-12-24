@@ -1,4 +1,4 @@
-appId: app.strop.mobile
+appId: app.closeout.mobile
 name: Close a system "isn't responding" box on a slow test emulator
 ---
 - runFlow:

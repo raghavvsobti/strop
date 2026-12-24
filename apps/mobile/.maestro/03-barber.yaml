@@ -1,24 +1,20 @@
-appId: app.strop.mobile
+appId: app.closeout.mobile
 name: Barber signs in and sees his chair and earnings
 ---
 - launchApp:
     clearState: true
 - runFlow: dismiss-system.yaml
-- extendedWaitUntil:
-    visible: "Book your barber, or run your chair."
-    timeout: 60000
 - runFlow: sign-out.yaml
 - extendedWaitUntil:
     visible:
-      id: "staff-sign-in"
-    timeout: 20000
+      id: "welcome"
+    timeout: 60000
 - tapOn:
     id: "staff-sign-in"
 - runFlow:
     file: sign-in.yaml
     env:
       PHONE: "+15550100011"
-      NAME: "Idris"
 - extendedWaitUntil:
     visible:
       id: "account-halden"
@@ -27,13 +23,13 @@ name: Barber signs in and sees his chair and earnings
     id: "account-halden"
 - extendedWaitUntil:
     visible:
-      id: "tab-earnings"
+      id: "chair-day"
     timeout: 30000
-- takeScreenshot: phone-10-barber-chair
+- takeScreenshot: phone-11-barber-chair
 - tapOn:
     id: "tab-earnings"
 - extendedWaitUntil:
     visible:
-      id: "earned-total"
+      id: "earnings-total"
     timeout: 30000
-- takeScreenshot: phone-11-barber-earnings
+- takeScreenshot: phone-12-barber-earnings

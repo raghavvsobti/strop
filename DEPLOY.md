@@ -1,6 +1,6 @@
-# Deploying Strop
+# Deploying Closeout
 
-The full step-by-step guide, in plain language, is the "Putting Strop on the internet" doc. This file is the short version for the repo.
+The full step-by-step guide, in plain language, is the "Go live" doc. This file is the short version for the repo.
 
 ## Where things run
 
@@ -9,7 +9,7 @@ The full step-by-step guide, in plain language, is the "Putting Strop on the int
 | Backend API | Render (Node 22) | `apps/api` | GitHub Actions runs tests, then migrations, then calls Render's deploy hook |
 | Database | Neon (PostgreSQL) | `apps/api/migrations` | migrations run in the deploy job |
 | Booking app website | Vercel | `apps/mobile` | Vercel's GitHub connection, settings in `apps/mobile/vercel.json` |
-| Landing page | Vercel | `apps/site` | Vercel's GitHub connection, settings in `apps/site/vercel.json` |
+| Landing page | Vercel | `apps/site` | Vercel's GitHub connection, settings in `apps/site/vercel.json`. Set `APP_URL` and `CONTACT_EMAIL` there |
 | Sign-in texts | Twilio | `apps/api/src/sms.ts` | keys on Render |
 | Phone apps (optional) | Expo EAS | `apps/mobile/eas.json` | manual workflow "Phone app build" |
 
@@ -40,6 +40,9 @@ The full step-by-step guide, in plain language, is the "Putting Strop on the int
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Render | Twilio Console |
 | `OTP_ECHO` | Render, private testing only | `true` shows sign-in codes on screen |
 | `EXPO_PUBLIC_API_URL` | Vercel `apps/mobile` project, and EAS environments | Render service address |
+| `EXPO_PUBLIC_WEB_URL` | GitHub repository variable `WEB_URL`, and EAS environments | the web app's address. Phone apps use it for booking links and QR codes |
+| `APP_URL` | Vercel `apps/site` project | the web app's address, for the buttons on the landing page |
+| `CONTACT_EMAIL` | Vercel `apps/site` project, optional | your email, shown as "Write to us" |
 | `EXPO_PUBLIC_TENANT` | Vercel, optional | one salon code |
 | `EXPO_TOKEN` | GitHub repository secret, optional | expo.dev access token |
 
@@ -55,10 +58,10 @@ The full step-by-step guide, in plain language, is the "Putting Strop on the int
 The workflow `.github/workflows/phone-apps.yml` builds them only when asked:
 
 - Put `[apk]` in a commit message for Android, `[ipa]` for iPhone, `[apps]` for both. Or run "Phone apps" from the Actions tab.
-- Each build is installed on an Android emulator or iPhone simulator and driven through three journeys (customer books, owner reads the calendar and barbers, barber reads his earnings) against a seeded backend on the runner. Screenshots are kept as run artifacts.
+- Each build is installed on an Android emulator or iPhone simulator and driven through three journeys (customer books, owner reads the day and starts closing it, barber reads his chair and earnings) against a seeded backend on the runner. Screenshots are kept as run artifacts.
 - After the tests pass, the installable file is published as a pre-release:
-  - Android: `https://github.com/raghavvsobti/strop/releases/download/android-latest/strop.apk`
-  - iPhone: `https://github.com/raghavvsobti/strop/releases/download/ios-latest/Strop-unsigned.ipa`
+  - Android: `https://github.com/raghavvsobti/strop/releases/download/android-latest/closeout.apk`
+  - iPhone: `https://github.com/raghavvsobti/strop/releases/download/ios-latest/Closeout-unsigned.ipa`
 - Test builds show "Change server" on the first screen. Type the Render address there once the API is live, or set the repository variable `API_URL` so new builds start with it.
 
 The APK installs on any Android phone (allow installs from the browser when asked). It is signed with a test key; for Google Play, build through EAS (workflow "Phone app build").
@@ -67,3 +70,16 @@ The IPA is unsigned. An iPhone only installs signed apps, so either:
 
 - sign it on a computer with your Apple ID using Sideloadly or AltStore (free Apple ID: the app runs for 7 days, then re-sign), or
 - join the Apple Developer Program and build through EAS for TestFlight (workflow "Phone app build", needs `EXPO_TOKEN`).
+
+## Names
+
+The product is Closeout. The code, the database roles, the Render service and the settings keep their first name, strop, because renaming them would break a running deployment. Nobody outside the code sees it.
+
+The phone apps have a new id, `app.closeout.mobile`. A phone treats Closeout as a new app next to the old Strop test build. Remove the old one by hand.
+
+## After this version goes live
+
+- Migrations 004 to 007 run by themselves in the deploy job. They keep every old booking and payment.
+- The API sends reminder texts itself, once a minute. Render's free plan sleeps without traffic, and then reminders wait. Use a paid instance before real customers depend on them.
+- The tablet at the door opens `/s/<salon code>/kiosk` and the wall screen `/s/<salon code>/screen`. Sign the tablet in with a front desk person who has no extra rights, and lock it to this page with the tablet's own guided access.
+- The demo salon is Halden Barber Co. with made-up people. Load it with the "Load demo salon" workflow, never into a salon you use.

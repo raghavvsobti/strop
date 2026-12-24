@@ -165,3 +165,53 @@ export async function bookedMinutes(db: Db, date: string, zone: string): Promise
   );
   return new Map(r.rows.map((x) => [x.staff_id as string, x.minutes as number]));
 }
+
+/**
+ * Open salon start times of one barber over several days, loading the schedule once.
+ * Null when he cannot do these services.
+ */
+export async function openStarts(
+  db: Db,
+  staffId: string,
+  serviceIds: string[],
+  dates: string[],
+  rules: SlotRules,
+  now = Date.now(),
+): Promise<{ staff: StaffRow; quote: Quote; slots: Slot[]; branch: Branch } | null> {
+  const branch = await mainBranch(db);
+  const staff = (await loadStaff(db, branch.id)).find((s) => s.id === staffId);
+  if (!staff || dates.length === 0) return null;
+  let price: Quote;
+  try {
+    price = quote({
+      services: await loadServices(db),
+      serviceIds,
+      rates: await loadRates(db),
+      staffId,
+      offeredServiceIds: (await offeredByStaff(db)).get(staffId) ?? new Set(),
+      place: "salon",
+    });
+  } catch (e) {
+    if (e instanceof QuoteError) return null;
+    throw e;
+  }
+  const sorted = [...dates].sort();
+  const from = new Date(DateTime.fromISO(sorted[0]!, { zone: branch.timezone }).toMillis() - DAY);
+  const to = new Date(DateTime.fromISO(sorted.at(-1)!, { zone: branch.timezone }).toMillis() + 2 * DAY);
+  const sched = await staffSchedule(db, staffId, from, to);
+  const input = {
+    timezone: branch.timezone,
+    openingHours: await openingHours(db, branch.id),
+    closures: await closures(db, branch.id, from, to),
+    shifts: sched.shifts,
+    shiftOverrides: sched.overrides,
+    timeOff: sched.timeOff,
+    busy: await personBusy(db, staff.user_id, from, to),
+    durationMin: price.durationMin,
+    beforeMin: price.beforeMin,
+    afterMin: price.afterMin,
+    rules,
+    now,
+  };
+  return { staff, quote: price, branch, slots: sorted.flatMap((date) => daySlots({ ...input, date })) };
+}

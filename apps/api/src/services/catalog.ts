@@ -16,6 +16,7 @@ export interface Branch {
   name: string;
   timezone: string;
   address: string;
+  phone: string;
 }
 
 export interface StaffRow {
@@ -41,7 +42,7 @@ export interface HomeProfile extends HomeTerms {
 const range = (r: { lower: Date; upper: Date }): Interval => ({ start: r.lower.getTime(), end: r.upper.getTime() });
 
 export async function mainBranch(db: Db): Promise<Branch> {
-  const b = await one<Branch>(db, "SELECT id, name, timezone, address FROM branch ORDER BY name LIMIT 1");
+  const b = await one<Branch>(db, "SELECT id, name, timezone, address, phone FROM branch ORDER BY name LIMIT 1");
   if (!b) throw notFound("This salon has no location yet");
   return b;
 }

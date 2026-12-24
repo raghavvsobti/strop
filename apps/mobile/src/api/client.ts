@@ -1,4 +1,4 @@
-import type { AppointmentStatus, Policy, Quote, WeeklyHours } from "@strop/domain";
+import type { AppointmentStatus, LayoutName, MyAccount, Policy, Quote, ThemeName, WeeklyHours } from "@strop/domain";
 import { storage } from "./storage";
 
 const BUILT_IN_URL = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "");
@@ -59,6 +59,16 @@ export const tokens = {
     listeners.forEach((l) => l());
   },
   signedIn: () => accessToken !== null,
+  /** End this session on the server too, then forget it here. Works offline: the device still signs out. */
+  async signOut() {
+    const token = refreshToken;
+    if (token) {
+      // Never let a slow network keep somebody signed in on this phone.
+      const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(5000) : undefined;
+      await fetch(`${apiUrl}/v1/auth/logout`, { signal, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: token }) }).catch(() => {});
+    }
+    await tokens.set(null, null);
+  },
   subscribe(fn: () => void) {
     listeners.add(fn);
     return () => listeners.delete(fn);
@@ -100,11 +110,16 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch {
-    throw new ApiError(0, "offline", SERVER_SETTING ? `Can't reach the server at ${apiUrl}.` : "Can't reach Strop. Check your connection.");
+    throw new ApiError(0, "offline", SERVER_SETTING ? `Can't reach the server at ${apiUrl}.` : "Can't reach the salon. Check your connection.");
   }
   if (res.status === 401 && !retried && accessToken && (await tryRefresh())) return api<T>(path, init, true);
   const text = await res.text();
-  const body = text ? JSON.parse(text) : null;
+  let body: any = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    if (res.ok) throw new ApiError(res.status, "bad_answer", "The server sent something we could not read. Try again.");
+  }
   if (!res.ok) throw new ApiError(res.status, body?.code ?? "error", body?.title ?? "Something went wrong");
   return body as T;
 }
@@ -116,10 +131,10 @@ export interface Salon {
   slug: string;
   kind: "salon" | "solo";
   currency: string;
-  theme: { base?: string; accent?: string };
-  branch: { name: string; address: string; timezone: string };
+  theme: { base?: ThemeName; accent?: string; layout?: LayoutName };
+  branch: { name: string; address: string; timezone: string; phone?: string };
   openingHours: WeeklyHours[];
-  cancellation: { salonCutoffHours: number; homeCutoffHours: number };
+  cancellation: { salonCutoffHours: number; homeCutoffHours: number; lateFee?: Policy["safety.lateCancelFee"] };
 }
 export interface Service {
   id: string;
@@ -158,7 +173,16 @@ export interface Appointment {
   start: string;
   end: string;
   staff: { id: string; name: string };
-  customer: { name: string; phone?: string | null };
+  /** `id` and `phone` reach the shop side only. */
+  customer: { id?: string; name: string; phone?: string | null };
+  /** The account holder, when somebody else sits in the chair. */
+  guestOf: string | null;
+  groupId: string | null;
+  note: string;
+  confirmedAt: string | null;
+  arrivedAt: string | null;
+  startedAt: string | null;
+  leftAt: string | null;
   items: { serviceId: string; name: string; priceMinor: number; durationMin: number }[];
   servicesMinor: number;
   calloutFeeMinor: number;
@@ -172,10 +196,7 @@ export interface Appointment {
   payment: { method: string; tipMinor: number; collectedBy: string; salonMinor?: number; barberMinor?: number } | null;
   review: { ratingCut: number | null; ratingBeard: number | null; ratingService: number; comment: string } | null;
 }
-export interface Me {
-  user: { id: string; name: string; phone: string };
-  memberships: { slug: string; name: string; kind: string; role: "owner" | "admin" | "barber" }[];
-}
+export type Me = MyAccount;
 export interface Calendar {
   date: string;
   timezone: string;

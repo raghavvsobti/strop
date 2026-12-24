@@ -29,6 +29,7 @@ env:
   PNPM_VERSION: 10.28.0
   NODE_VERSION: 22
   API_URL_FOR_APP: ${{ inputs.api_url || vars.API_URL || '' }}
+  EXPO_PUBLIC_WEB_URL: ${{ vars.WEB_URL || '' }}
 
 jobs:
   android:
@@ -116,16 +117,16 @@ jobs:
         run: |
           npx expo prebuild --platform android --no-install
           cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/strop.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/closeout.apk"
       - uses: actions/upload-artifact@v4
-        with: { name: strop-apk, path: strop.apk }
+        with: { name: closeout-apk, path: closeout.apk }
       - name: Publish the download link
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete android-latest --cleanup-tag --yes 2>/dev/null || true
-          gh release create android-latest strop.apk --target "$GITHUB_SHA" --prerelease \
-            --title "Strop for Android, test build ${{ github.run_number }}" \
-            --notes "Test build from ${GITHUB_SHA::7}. Backend: ${API_URL_FOR_APP:-not set, enter it on the first screen under Change server}. Open this page on an Android phone and tap strop.apk to install."
+          gh release create android-latest closeout.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Closeout for Android, test build ${{ github.run_number }}" \
+            --notes "Test build from ${GITHUB_SHA::7}. Backend: ${API_URL_FOR_APP:-not set, enter it on the first screen under Change server}. Open this page on an Android phone and tap closeout.apk to install."
 
   ios-test:
     name: iPhone simulator test
@@ -167,7 +168,7 @@ jobs:
           EXPO_PUBLIC_SERVER_SETTING: "1"
         run: |
           npx expo prebuild --platform ios
-          xcodebuild -workspace ios/Strop.xcworkspace -scheme Strop -configuration Release \
+          xcodebuild -workspace ios/Closeout.xcworkspace -scheme Closeout -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= -quiet
       - name: Start an iPhone simulator
@@ -180,7 +181,7 @@ jobs:
           echo "Using $(xcrun simctl list devices | grep "$udid")"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" apps/mobile/build/Build/Products/Release-iphonesimulator/Strop.app
+          xcrun simctl install "$udid" apps/mobile/build/Build/Products/Release-iphonesimulator/Closeout.app
       - name: Install Maestro
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
@@ -224,17 +225,34 @@ jobs:
           EXPO_PUBLIC_SERVER_SETTING: "1"
         run: |
           npx expo prebuild --platform ios
-          xcodebuild -workspace ios/Strop.xcworkspace -scheme Strop -configuration Release \
+          xcodebuild -workspace ios/Closeout.xcworkspace -scheme Closeout -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet
-          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Strop.app Payload/
-          zip -qry "$GITHUB_WORKSPACE/Strop-unsigned.ipa" Payload
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Closeout.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/Closeout-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
-        with: { name: strop-ipa, path: Strop-unsigned.ipa }
+        with: { name: closeout-ipa, path: Closeout-unsigned.ipa }
+
+  # Its own job on Linux: the release call was refused (403) from the long Mac job, whose token was
+  # an hour old and whose commit had fallen behind main.
+  ios-publish:
+    name: Publish the IPA
+    needs: ios-ipa
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: closeout-ipa }
       - name: Publish the download link
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete ios-latest --cleanup-tag --yes 2>/dev/null || true
-          gh release create ios-latest Strop-unsigned.ipa --target "$GITHUB_SHA" --prerelease \
-            --title "Strop for iPhone, unsigned build ${{ github.run_number }}" \
-            --notes "Unsigned test build from ${GITHUB_SHA::7}. An iPhone only installs it after it is signed: use Sideloadly or AltStore with your Apple ID, or build through EAS with an Apple Developer account. See DEPLOY.md."
+          publish() {
+            gh release create ios-latest Closeout-unsigned.ipa "$@" --prerelease \
+              --title "Closeout for iPhone, unsigned build ${{ github.run_number }}" \
+              --notes "Unsigned test build from ${GITHUB_SHA::7}. An iPhone only installs it after it is signed: use Sideloadly or AltStore with your Apple ID, or build through EAS with an Apple Developer account. See DEPLOY.md."
+          }
+          # GitHub refuses a tag on a commit whose workflow files differ from main. Then tag main itself.
+          publish --target "$GITHUB_SHA" || publish

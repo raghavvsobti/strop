@@ -282,7 +282,9 @@ describe("policies", () => {
   it("charges the late cancellation fee inside the cut-off", async () => {
     await call("PUT", `${H}/policies`, maya, { key: "safety.lateCancelFee", value: { kind: "fixed", amountMinor: 1000 } });
     await call("PUT", `${H}/policies`, maya, { key: "safety.salonCancelCutoffHours", value: 168 });
-    const hold = await call("POST", `${H}/appointments`, lena, { serviceIds: [S.services["halden:Cut"]], staff: S.staff["halden:Kenji"], start: at("11:00"), idempotencyKey: key() });
+    // Always inside 168 hours: "next Thursday" is seven days out when the test runs on a Thursday.
+    const soon = [nextWeekday(2, 1), nextWeekday(5, 1)].sort()[0]!;
+    const hold = await call("POST", `${H}/appointments`, lena, { serviceIds: [S.services["halden:Cut"]], staff: S.staff["halden:Kenji"], start: at("11:00", soon), idempotencyKey: key() });
     await call("POST", `${H}/appointments/${hold.body.id}/confirm`, lena);
     const cancelled = await call("POST", `${H}/appointments/${hold.body.id}/cancel`, lena);
     expect(cancelled.body).toMatchObject({ status: "cancelled", feeMinor: 1000 });

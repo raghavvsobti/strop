@@ -3,7 +3,7 @@ import { DateTime } from "luxon";
 import pg from "pg";
 import { z } from "zod";
 import { config } from "../config.js";
-import { POLICY_KEYS, validatePolicyValue, type PolicyKey } from "@strop/domain";
+import { LAYOUT_NAMES, POLICY_KEYS, THEME_NAMES, validatePolicyValue, type PolicyKey } from "@strop/domain";
 
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$|^24:00$/, "Use HH:MM, like 09:30");
 const Days = z.array(z.number().int().min(1).max(7)).min(1);
@@ -17,7 +17,7 @@ export const SalonFile = z.object({
   currency: z.string().length(3).transform((c) => c.toUpperCase()),
   address: z.string().max(200).default(""),
   phone: z.string().max(20).default(""),
-  theme: z.object({ base: z.enum(["ink", "chalk", "moss", "clay"]), accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }).default({ base: "ink" }),
+  theme: z.object({ base: z.enum(THEME_NAMES), accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), layout: z.enum(LAYOUT_NAMES).optional() }).default({ base: "ledger" }),
   owner: z.object({ phone: Phone, name: z.string().min(1) }),
   hours: z.array(z.object({ days: Days, opens: Time, closes: Time })).min(1),
   services: z

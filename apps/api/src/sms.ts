@@ -1,12 +1,15 @@
-import { config } from "./config.js";
+import { config, smsReady } from "./config.js";
 import { AppError } from "./errors.js";
 
 type Fetch = typeof fetch;
 
-/** Send a text message. Twilio in production; development only logs. */
+/**
+ * Send a text message with Twilio. Without a full Twilio setup nothing goes out; development logs the text.
+ * Throws sms_busy when Twilio surely did not take it and a later try may work, sms_failed for everything else.
+ */
 export async function sendSms(to: string, body: string, opts: { fetchImpl?: Fetch; sms?: typeof config.sms } = {}): Promise<void> {
   const sms = opts.sms ?? config.sms;
-  if (sms.provider !== "twilio") {
+  if (!smsReady({ ...config, sms })) {
     if (!config.isProd) console.log(`[sms to ${to}] ${body}`);
     return;
   }
@@ -23,7 +26,10 @@ export async function sendSms(to: string, body: string, opts: { fetchImpl?: Fetc
       signal: AbortSignal.timeout(10_000),
     },
   ).catch(() => null);
-  if (!res || !res.ok) {
+  if (res && (res.status === 429 || res.status === 503)) {
+    throw new AppError(502, "sms_busy", "We couldn't send the text right now. Try again in a minute.");
+  }
+  if (!res?.ok) {
     throw new AppError(502, "sms_failed", "We couldn't send the text. Check the number and try again.");
   }
 }

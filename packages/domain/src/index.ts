@@ -5,3 +5,4 @@ export * from "./pricing.js";
 export * from "./policy.js";
 export * from "./settlement.js";
 export * from "./status.js";
+export * from "./contract.js";

@@ -2,10 +2,12 @@ import { freeIntervals, resolveRate, totalMinutes } from "@strop/domain";
 import { DateTime } from "luxon";
 import { PHONE } from "../auth.js";
 import type { Access, Tenant } from "../context.js";
-import { isManager, requireManager, requireStaffFor, requireUser } from "../context.js";
+import { hasGrant, isManager, requireGrant, requireManager, requireOwner, requireStaffFor, requireUser } from "../context.js";
 import { type Db, many, one } from "../db.js";
 import { badRequest, conflict, forbidden, notFound } from "../errors.js";
 import { closures, loadRates, loadServices, mainBranch, openingHours, staffSchedule } from "./catalog.js";
+import { figures, getsOf, total } from "./day.js";
+import { postRent } from "./deals.js";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -39,7 +41,7 @@ export async function staffProfile(db: Db, staffId: string) {
   ))!;
   const reviews = await many<{ name: string; rating_service: number; comment: string; created_at: Date; reply_staff: string | null }>(
     db,
-    `SELECT c.name, r.rating_service, r.comment, r.created_at, r.reply_staff
+    `SELECT c.name, r.rating_service, r.comment, r.created_at, coalesce(r.reply_salon, r.reply_staff) AS reply_staff
        FROM review r JOIN customer c ON c.id = r.customer_id
       WHERE r.staff_id = $1 AND r.status = 'visible' AND r.comment <> '' ORDER BY r.created_at DESC LIMIT 10`,
     [staffId],
@@ -99,7 +101,7 @@ function median(values: (number | null)[]): number | null {
  */
 export async function evaluation(db: Db, access: Access, from: string, to: string) {
   requireUser(access);
-  const manager = access.role === "owner" || (access.role === "admin" && !!access.grants.evaluation);
+  const manager = hasGrant(access, "evaluation");
   if (!manager && !access.staffId) throw forbidden();
   const branch = await mainBranch(db);
   const { start, end, params } = rangeOf(from, to, branch.timezone);
@@ -111,12 +113,10 @@ export async function evaluation(db: Db, access: Access, from: string, to: strin
             count(*) FILTER (WHERE a.status = 'no_show')::int AS no_shows,
             coalesce(sum(extract(epoch FROM (a.service_end - a.service_start)) / 60)
               FILTER (WHERE a.status IN ('booked','checked_in','in_chair','completed')), 0)::float AS booked_min,
-            coalesce(sum(p.amount_minor), 0)::bigint AS income, coalesce(sum(p.tip_minor), 0)::bigint AS tips,
             count(*) FILTER (WHERE a.status = 'completed' AND EXISTS (
               SELECT 1 FROM appointment b WHERE b.customer_id = a.customer_id AND b.staff_id = a.staff_id
                  AND b.status = 'completed' AND b.service_start < a.service_start))::int AS returning
-       FROM appointment a LEFT JOIN payment p ON p.appointment_id = a.id
-      WHERE a.service_start >= $1 AND a.service_start < $2 GROUP BY a.staff_id`,
+       FROM appointment a WHERE a.service_start >= $1 AND a.service_start < $2 GROUP BY a.staff_id`,
     params,
   );
   const ratings = await many<Record<string, any>>(
@@ -128,10 +128,12 @@ export async function evaluation(db: Db, access: Access, from: string, to: strin
   );
   const hours = await openingHours(db, branch.id);
   const closed = await closures(db, branch.id, params[0], params[1]);
+  const money = await figures(db, start.toISODate()!, end.minus({ days: 1 }).toISODate()!);
   const cards: Scorecard[] = [];
   for (const s of staff) {
     const st = stats.find((x) => x.staff_id === s.id);
     const rt = ratings.find((x) => x.staff_id === s.id);
+    const paid = money.staff.filter((x) => x.staffId === s.id);
     const sched = await staffSchedule(db, s.id, params[0], params[1]);
     let working = 0;
     for (let d = start; d < end; d = d.plus({ days: 1 })) {
@@ -144,8 +146,8 @@ export async function evaluation(db: Db, access: Access, from: string, to: strin
       staffId: s.id,
       name: s.display_name,
       visits,
-      incomeMinor: st?.income ?? 0,
-      tipsMinor: st?.tips ?? 0,
+      incomeMinor: total(paid, (x) => x.servicesMinor - x.discountsMinor),
+      tipsMinor: total(paid, (x) => x.tipsMinor),
       reviews: rt?.n ?? 0,
       ratingCut: round1(rt?.cut ?? null),
       ratingBeard: round1(rt?.beard ?? null),
@@ -166,31 +168,24 @@ export async function evaluation(db: Db, access: Access, from: string, to: strin
   return { from, to, salonMedian: salon, staff: manager ? cards : cards.filter((c) => c.staffId === access.staffId) };
 }
 
-/** A barber's own money for a date range: what he earned per day, tips, and visits. */
+/** A barber's own money for a date range, by the day it was paid. Each day matches his line on that day sheet. */
 export async function earnings(db: Db, access: Access, staffId: string, from: string, to: string) {
   if (!UUID.test(staffId)) throw notFound("Barber not found");
   requireStaffFor(access, staffId);
   const branch = await mainBranch(db);
-  const { start, end, params } = rangeOf(from, to, branch.timezone);
-  const rows = await many<{ day: string; visits: number; barber: number; tips: number }>(
-    db,
-    `SELECT to_char(a.service_start AT TIME ZONE $4, 'YYYY-MM-DD') AS day, count(*)::int AS visits,
-            sum(p.barber_minor)::bigint AS barber, sum(p.tip_minor)::bigint AS tips
-       FROM payment p JOIN appointment a ON a.id = p.appointment_id
-      WHERE a.staff_id = $3 AND a.service_start >= $1 AND a.service_start < $2 GROUP BY 1`,
-    [...params, staffId, branch.timezone],
-  );
+  const { start, end } = rangeOf(from, to, branch.timezone);
+  const rows = (await figures(db, start.toISODate()!, end.minus({ days: 1 }).toISODate()!, staffId)).staff;
   const byDay = [];
   for (let d = start; d < end; d = d.plus({ days: 1 })) {
-    const r = rows.find((x) => x.day === d.toISODate());
-    byDay.push({ date: d.toISODate()!, visits: r?.visits ?? 0, earnedMinor: r?.barber ?? 0, tipsMinor: r?.tips ?? 0 });
+    const r = rows.find((x) => x.date === d.toISODate());
+    byDay.push({ date: d.toISODate()!, visits: r?.visits ?? 0, earnedMinor: r ? getsOf(r) : 0, tipsMinor: r?.tipsMinor ?? 0 });
   }
   return {
     from,
     to,
-    visits: byDay.reduce((n, d) => n + d.visits, 0),
-    earnedMinor: byDay.reduce((n, d) => n + d.earnedMinor, 0),
-    tipsMinor: byDay.reduce((n, d) => n + d.tipsMinor, 0),
+    visits: total(byDay, (d) => d.visits),
+    earnedMinor: total(byDay, (d) => d.earnedMinor),
+    tipsMinor: total(byDay, (d) => d.tipsMinor),
     byDay,
   };
 }
@@ -283,9 +278,13 @@ export async function updateBarber(
   requireManager(access, "team");
   if (!UUID.test(staffId) || !(await one(db, "SELECT 1 FROM staff WHERE id = $1", [staffId]))) throw notFound("Barber not found");
   if (input.commissionPercent !== undefined) {
+    // What a barber earns is the owner's decision, like the rest of his pay deal.
+    requireOwner(access);
     if (!(input.commissionPercent >= 0 && input.commissionPercent <= 100)) throw badRequest("invalid_commission", "Commission is between 0 and 100");
     await db.query("UPDATE staff SET commission_bps = $2 WHERE id = $1", [staffId, Math.round(input.commissionPercent * 100)]);
   }
+  // Rent already due is written down before the chair is switched off. Coming back starts the deal afresh.
+  if (input.active !== undefined) await postRent(db);
   if (input.active === false) {
     const future = (await one<{ n: number }>(
       db,
@@ -296,7 +295,7 @@ export async function updateBarber(
     if (tenant.kind === "solo") throw conflict("solo_account", "A master barber account needs its barber");
     await db.query("UPDATE staff SET active = false WHERE id = $1", [staffId]);
   } else if (input.active === true) {
-    await db.query("UPDATE staff SET active = true WHERE id = $1", [staffId]);
+    await db.query("UPDATE staff SET active = true, deal_since = CASE WHEN active THEN deal_since ELSE now() END WHERE id = $1", [staffId]);
   }
   if (input.days || input.from || input.to) {
     if (!input.days || !input.from || !input.to) throw badRequest("invalid_hours", "Send days, from and to together");
@@ -340,6 +339,7 @@ export async function listAllServices(db: Db, access: Access) {
 
 export async function addService(db: Db, tenant: Tenant, access: Access, input: ServiceInput) {
   requireManager(access);
+  requireGrant(access, "prices");
   if (!input.name.trim()) throw badRequest("name_required", "Name the service");
   if (await one(db, "SELECT 1 FROM service WHERE lower(name) = lower($1) AND active", [input.name.trim()])) throw conflict("duplicate", "A service with this name exists");
   const sort = (await one<{ n: number }>(db, "SELECT coalesce(max(sort), 0)::int + 1 AS n FROM service"))!.n;
@@ -355,6 +355,7 @@ export async function addService(db: Db, tenant: Tenant, access: Access, input: 
 
 export async function updateService(db: Db, access: Access, id: string, input: Partial<ServiceInput> & { active?: boolean }) {
   requireManager(access);
+  if (input.priceMinor !== undefined) requireGrant(access, "prices");
   if (!UUID.test(id) || !(await one(db, "SELECT 1 FROM service WHERE id = $1", [id]))) throw notFound("Service not found");
   const sets: string[] = [];
   const vals: unknown[] = [id];
@@ -370,6 +371,25 @@ export async function updateService(db: Db, access: Access, id: string, input: P
   if (sets.length) await db.query(`UPDATE service SET ${sets.join(", ")} WHERE id = $1`, vals);
   // Booked visits keep the price they were booked at: it is copied onto each booking.
   return listAllServices(db, access);
+}
+
+/** A barber's own price for a service, at one place or anywhere. The audit log on `rate` keeps who changed what. */
+export async function setRate(
+  db: Db, tenant: Tenant, access: Access, input: { staffId: string; serviceId: string; place: "salon" | "home" | null; priceMinor: number | null },
+): Promise<{ ok: true }> {
+  requireGrant(access, "prices");
+  if (!(await one(db, "SELECT 1 FROM staff WHERE id = $1", [input.staffId]))) throw notFound("Barber not found");
+  if (!(await one(db, "SELECT 1 FROM service WHERE id = $1", [input.serviceId]))) throw notFound("Service not found");
+  if (input.priceMinor === null) {
+    await db.query("DELETE FROM rate WHERE staff_id = $1 AND service_id = $2 AND place IS NOT DISTINCT FROM $3", [input.staffId, input.serviceId, input.place]);
+  } else {
+    await db.query(
+      `INSERT INTO rate (tenant_id, staff_id, service_id, place, price_minor) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (tenant_id, staff_id, service_id, place) DO UPDATE SET price_minor = EXCLUDED.price_minor`,
+      [tenant.id, input.staffId, input.serviceId, input.place, input.priceMinor],
+    );
+  }
+  return { ok: true };
 }
 
 export { isManager };

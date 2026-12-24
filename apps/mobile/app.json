@@ -1,41 +1,63 @@
 {
   "expo": {
-    "name": "Strop",
-    "slug": "strop",
-    "scheme": "strop",
-    "version": "0.1.0",
-    "orientation": "portrait",
+    "name": "Closeout",
+    "slug": "closeout",
+    "scheme": "closeout",
+    "version": "0.2.0",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0E0E0C",
+    "backgroundColor": "#DBE7D3",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.strop.mobile",
+      "bundleIdentifier": "app.closeout.mobile",
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
       }
     },
     "android": {
-      "package": "app.strop.mobile",
+      "package": "app.closeout.mobile",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0E0E0C"
+        "monochromeImage": "./assets/adaptive-mono.png",
+        "backgroundColor": "#2438C9"
       }
     },
-    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-font",
       [
         "expo-splash-screen",
-        { "image": "./assets/splash-icon.png", "imageWidth": 220, "resizeMode": "contain", "backgroundColor": "#0E0E0C" }
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#2438C9"
+        }
       ],
-      ["expo-location", { "locationWhenInUsePermission": "Strop uses your location to find barbers who visit your address." }]
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Closeout uses your location to find barbers who visit your address."
+        }
+      ]
     ],
-    "experiments": { "typedRoutes": false }
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

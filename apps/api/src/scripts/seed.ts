@@ -1,11 +1,16 @@
 import { DateTime } from "luxon";
 import pg from "pg";
 import { config } from "../config.js";
+import { addLife } from "./demo-life.js";
 
 /** Demo data: Halden Barber Co. (salon), Idris Cuts (master barber), sample history for reports. */
+/** SEED_EVERY_DAY=1: everyone works all week. For test runs on a Sunday. */
+const EVERY_DAY = process.env.SEED_EVERY_DAY === "1";
 export const DEMO = {
-  zone: "America/New_York",
+  /** SEED_ZONE puts the demo shops in another zone, so a test run always finds them open. */
+  zone: process.env.SEED_ZONE || "America/New_York",
   phones: {
+    platform: "+15550100000",
     owner: "+15550100001",
     idris: "+15550100011",
     tomas: "+15550100012",
@@ -17,7 +22,7 @@ export const DEMO = {
   shop: { lat: 40.7265, lng: -73.9815 },
 };
 
-export async function seed(url = config.databaseOwnerUrl, opts: { history?: boolean; now?: Date } = {}) {
+export async function seed(url = config.databaseOwnerUrl, opts: { history?: boolean; now?: Date; weeks?: number; life?: boolean } = {}) {
   const c = new pg.Client({ connectionString: url });
   await c.connect();
   const q = async (sql: string, params: unknown[] = []) => (await c.query(sql, params)).rows;
@@ -45,7 +50,7 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
 
     // ---------------------------------------------------------------- Halden Barber Co.
     const t = await id(
-      `INSERT INTO tenant (kind, name, slug, plan_id, currency, theme) VALUES ('salon', 'Halden Barber Co.', 'halden', $1, 'USD', '{"base":"ink"}') RETURNING id`,
+      `INSERT INTO tenant (kind, name, slug, plan_id, currency, theme) VALUES ('salon', 'Halden Barber Co.', 'halden', $1, 'USD', '{"base":"ledger"}') RETURNING id`,
       [plan],
     );
     // Row level security applies to the owner too: say which tenant the next rows belong to.
@@ -55,7 +60,7 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
       "INSERT INTO branch (tenant_id, name, timezone, address, phone) VALUES ($1, 'Halden', $2, '214 Avenue B, New York', '+15550100000') RETURNING id",
       [t, DEMO.zone],
     );
-    for (let d = 1; d <= 6; d++) {
+    for (let d = 1; d <= (EVERY_DAY ? 7 : 6); d++) {
       await q("INSERT INTO opening_hours (tenant_id, branch_id, weekday, opens, closes) VALUES ($1, $2, $3, '10:00', '19:00')", [t, branch, d]);
     }
     const member = async (userId: string, role: string) =>
@@ -82,7 +87,7 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
         "INSERT INTO staff (tenant_id, membership_id, user_id, branch_id, display_name, commission_bps, sort) VALUES ($1,$2,$3,$4,$5,6000,$6) RETURNING id",
         [t, m, userId, branch, s.name, s.sort],
       );
-      for (const d of s.days) {
+      for (const d of EVERY_DAY ? [1, 2, 3, 4, 5, 6, 7] : s.days) {
         await q("INSERT INTO shift (tenant_id, staff_id, weekday, starts, ends) VALUES ($1,$2,$3,$4,$5)", [t, staff[s.key], d, s.from, s.to]);
       }
       const offered = s.all ? Object.values(services) : [services.cut, services.cutBeard, services.beard, services.kids];
@@ -140,7 +145,8 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
       ];
       const methods = ["card", "cash", "card", "transfer"];
       let n = 0;
-      for (let back = 7; back >= 1; back--) {
+      // Tests use one week. The demo salon gets twelve, so reports, growth and "who is due" have something to say.
+      for (let back = (opts.weeks ?? 1) * 7; back >= 1; back--) {
         const day = now.minus({ days: back }).startOf("day");
         if (day.weekday === 7) continue;
         for (const s of team) {
@@ -173,6 +179,10 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
                  VALUES ($1,$2,$3,$4,$5,'salon',$6,$7,$8)`,
                 [t, appt, price, tip, methods[n % 4], price + tip - barber, barber, end.toJSDate()],
               );
+              await q(
+                "INSERT INTO tender (tenant_id, appointment_id, method, amount_minor, collected_by, business_date, at) VALUES ($1,$2,$3,$4,'salon',$5,$6)",
+                [t, appt, methods[n % 4], price + tip, day.toISODate(), end.toJSDate()],
+              );
               await q("INSERT INTO ledger_entry (tenant_id, staff_id, appointment_id, direction, amount_minor, settled_at) VALUES ($1,$2,$3,'salon_owes_barber',$4, now())", [
                 t, staff[s.key], appt, barber,
               ]);
@@ -188,6 +198,32 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
         }
       }
     }
+    // ---------------------------------------------------------------- the rest of the shop
+    await useTenant(t);
+    for (const [name, price, stock, reorder] of [["Matte clay, 100 ml", 1800, 9, 6], ["Beard oil, 30 ml", 1600, 3, 6], ["Sea salt spray", 1500, 14, 6], ["Neck strips, roll", null, 2, 4]] as const) {
+      await q("INSERT INTO product (tenant_id, name, price_minor, stock, reorder_at) VALUES ($1,$2,$3,$4,$5)", [t, name, price, stock, reorder]);
+    }
+    await q("INSERT INTO pack (tenant_id, name, service_id, visits, price_minor, sort) VALUES ($1,'Pack of five cuts',$2,5,17000,0), ($1,'Ten cuts',$2,10,32000,1)", [t, services.cut]);
+    await q("UPDATE tenant SET cash_float_minor = 10000 WHERE id = $1", [t]);
+    if (opts.history !== false) {
+      const sam = (await q("SELECT id FROM customer WHERE user_id = $1", [u.sam]))[0]!.id;
+      const last = (await q("SELECT id, staff_id, service_end FROM appointment WHERE customer_id = $1 AND status = 'completed' ORDER BY service_start DESC LIMIT 1", [sam]))[0]!;
+      await q(
+        `INSERT INTO cut_record (tenant_id, customer_id, appointment_id, staff_id, title, neck_tmm, sides_from_tmm, sides_to_tmm, top_tmm, beard_tmm, note, created_at)
+         VALUES ($1,$2,$3,$4,'Low fade, long top',0,30,100,500,90,'Scissors on top. Parting on the left.',$5)`,
+        [t, sam, last.id, last.staff_id, last.service_end],
+      );
+      await q("UPDATE customer SET skin_note = 'Sensitive neck. No alcohol aftershave.' WHERE id = $1", [sam]);
+    }
+
+    if (opts.life) {
+      const now = DateTime.fromJSDate(opts.now ?? new Date(), { zone: DEMO.zone });
+      await addLife({ c, tenantId: t, branch, zone: DEMO.zone, now, users: u, staff, services: services as never, team, everyDay: EVERY_DAY });
+    }
+
+    // The person who runs Closeout itself: sees every salon, never their money.
+    await q("INSERT INTO app_user (phone, name, is_platform_owner) VALUES ($1, 'Platform owner', true) ON CONFLICT (phone) DO UPDATE SET is_platform_owner = true", [DEMO.phones.platform]);
+
     await c.query("COMMIT");
     return { skipped: false, tenantId: t, soloId: solo, staff, services, users: u };
   } catch (e) {
@@ -199,7 +235,8 @@ export async function seed(url = config.databaseOwnerUrl, opts: { history?: bool
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  seed().then(
+  // SEED_QUIET=1 gives an empty today, which scripted runs need. Otherwise the shop is alive.
+  seed(undefined, process.env.SEED_QUIET === "1" ? { weeks: 12 } : { history: false, life: true }).then(
     (r) => {
       console.log(r.skipped ? "Demo data already present" : "Seeded Halden Barber Co. and Idris Cuts");
       process.exit(0);

@@ -1,39 +1,42 @@
-appId: app.strop.mobile
-name: Owner signs in and sees the calendar and barbers
+appId: app.closeout.mobile
+name: Owner signs in, sees the day and starts to close it
 ---
 - launchApp:
     clearState: true
 - runFlow: dismiss-system.yaml
-- extendedWaitUntil:
-    visible: "Book your barber, or run your chair."
-    timeout: 60000
 - runFlow: sign-out.yaml
 - extendedWaitUntil:
     visible:
-      id: "staff-sign-in"
-    timeout: 20000
+      id: "welcome"
+    timeout: 60000
 - tapOn:
     id: "staff-sign-in"
 - runFlow:
     file: sign-in.yaml
     env:
       PHONE: "+15550100001"
-      NAME: "Maya Halden"
 - extendedWaitUntil:
     visible:
-      id: "account-halden"
+      id: "today-taken"
+    timeout: 30000
+- takeScreenshot: phone-08-owner-today
+- tapOn:
+    id: "shop-close"
+- extendedWaitUntil:
+    visible:
+      id: "close-.*"
+    timeout: 30000
+- takeScreenshot: phone-09-owner-close
+- tapOn:
+    id: "go-back"
+- extendedWaitUntil:
+    visible:
+      id: "tab-team"
     timeout: 30000
 - tapOn:
-    id: "account-halden"
+    id: "tab-team"
 - extendedWaitUntil:
     visible:
-      id: "admin-walk-in"
+      id: "team-.*"
     timeout: 30000
-- takeScreenshot: phone-08-owner-calendar
-- tapOn:
-    id: "nav-barbers"
-- extendedWaitUntil:
-    visible:
-      id: "card-Idris"
-    timeout: 30000
-- takeScreenshot: phone-09-owner-barbers
+- takeScreenshot: phone-10-owner-team

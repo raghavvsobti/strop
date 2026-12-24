@@ -1,47 +1,43 @@
-import { BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque";
-import { GeistMono_400Regular, GeistMono_500Medium } from "@expo-google-fonts/geist-mono";
-import { InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold } from "@expo-google-fonts/instrument-sans";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError, tokens } from "../src/api/client";
-import { THEMES } from "../src/theme/tokens";
+import { language } from "../src/i18n/language";
+import { ThemeProvider } from "../src/theme/ThemeProvider";
+import { FONT_FILES, THEMES } from "../src/theme/tokens";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: {
-      retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
-    },
+    // Ask even when the phone says it is offline, so a screen shows a clear error instead of waiting for ever.
+    mutations: { networkMode: "always" },
+    queries: { networkMode: "always", retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2 },
   },
 });
+// One person's bookings must never show to the next person on the same phone.
+tokens.subscribe(() => {
+  if (!tokens.signedIn()) queryClient.clear();
+});
 
+/** Screens outside a salon wear Closeout's own theme. */
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
-    BricolageGrotesque_600SemiBold,
-    BricolageGrotesque_700Bold,
-    InstrumentSans_400Regular,
-    InstrumentSans_500Medium,
-    InstrumentSans_600SemiBold,
-    GeistMono_400Regular,
-    GeistMono_500Medium,
-  });
-  const [tokensLoaded, setTokensLoaded] = useState(false);
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    tokens.load().finally(() => setTokensLoaded(true));
+    Promise.all([tokens.load(), language.load()]).finally(() => setReady(true));
   }, []);
-
-  if (!fontsLoaded || !tokensLoaded) return <View style={{ flex: 1, backgroundColor: THEMES.ink.ground }} />;
+  const t = THEMES.ledger;
+  if (!(fontsLoaded || fontError) || !ready) return <View style={{ flex: 1, backgroundColor: t.accent }} />;
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.ground }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, statusBarStyle: "light", contentStyle: { backgroundColor: THEMES.ink.ground } }} />
+          <ThemeProvider theme={t}>
+            <Stack screenOptions={{ headerShown: false, statusBarStyle: "dark", contentStyle: { backgroundColor: t.ground } }} />
+          </ThemeProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

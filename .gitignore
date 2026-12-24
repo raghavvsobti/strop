@@ -16,3 +16,4 @@ apps/mobile/build/
 apps/mobile/Payload/
 phone-shots/
 __pycache__/
+apps/mobile/dist-web/

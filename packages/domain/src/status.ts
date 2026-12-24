@@ -24,8 +24,9 @@ const TRANSITIONS: Record<ChairAction, { from: readonly AppointmentStatus[]; to:
   check_in: { from: ["booked"], to: "checked_in" },
   start: { from: ["booked", "checked_in"], to: "in_chair" },
   complete: { from: ["in_chair"], to: "completed" },
-  no_show: { from: ["booked"], to: "no_show" },
-  cancel: { from: ["held", "requested", "booked"], to: "cancelled" },
+  // From checked_in too: somebody who arrived and then walked out must not block closing the day.
+  no_show: { from: ["booked", "checked_in"], to: "no_show" },
+  cancel: { from: ["held", "requested", "booked", "checked_in"], to: "cancelled" },
 };
 
 export class TransitionError extends Error {

@@ -1,15 +1,22 @@
-appId: app.strop.mobile
+appId: app.closeout.mobile
 name: Customer books a cut and gets a confirmation
 ---
+- runScript: scripts/pick-day.js
 - launchApp:
     clearState: true
 - runFlow: dismiss-system.yaml
-- runScript: scripts/pick-day.js
+- runFlow: sign-out.yaml
+- extendedWaitUntil:
+    visible:
+      id: "welcome"
+    timeout: 60000
+- takeScreenshot: phone-01-start
+- tapOn:
+    id: "welcome-book"
 - extendedWaitUntil:
     visible:
       id: "salon-code"
-    timeout: 60000
-- takeScreenshot: phone-01-start
+    timeout: 30000
 - tapOn:
     id: "salon-code"
 - inputText: "halden"
@@ -19,23 +26,37 @@ name: Customer books a cut and gets a confirmation
     id: "open-salon"
 - extendedWaitUntil:
     visible:
-      id: "barber-Idris"
-    timeout: 30000
+      id: "salon-name"
+    timeout: 60000
 - takeScreenshot: phone-02-salon-home
-- tapOn:
-    id: "book-a-chair"
-- tapOn:
-    id: "service-Cut"
 - scrollUntilVisible:
     element:
-      id: "pick-Idris"
+      id: "all-services"
+    direction: DOWN
+- tapOn:
+    id: "all-services"
+- extendedWaitUntil:
+    visible:
+      id: "service-.*"
+    timeout: 30000
+- tapOn:
+    id: "service-.*"
+    index: 0
+- scrollUntilVisible:
+    element:
+      id: "who-any"
     direction: DOWN
     centerElement: true
 - tapOn:
-    id: "pick-Idris"
+    id: "who-.*"
+    index: 1
 - takeScreenshot: phone-03-pick-service
 - tapOn:
-    id: "see-times"
+    id: "book-continue"
+- extendedWaitUntil:
+    visible:
+      id: "day-${output.day}"
+    timeout: 30000
 - tapOn:
     id: "day-${output.day}"
 - extendedWaitUntil:
@@ -47,40 +68,35 @@ name: Customer books a cut and gets a confirmation
     index: 0
 - takeScreenshot: phone-04-pick-time
 - tapOn:
-    id: "book-slot"
+    id: "time-hold"
 - runFlow:
     file: sign-in.yaml
     env:
       PHONE: "+15550100021"
-      NAME: "Sam Reyes"
 - extendedWaitUntil:
     visible:
-      id: "book-slot"
-    timeout: 20000
-- tapOn:
-    id: "book-slot"
-- extendedWaitUntil:
-    visible:
-      id: "confirm-booking"
+      id: "confirm-book"
     timeout: 30000
 - assertVisible:
     id: "confirm-total"
 - takeScreenshot: phone-05-confirm
 - tapOn:
-    id: "confirm-booking"
+    id: "confirm-book"
 - extendedWaitUntil:
     visible:
-      text: "See you.*"
+      id: "booked-title"
     timeout: 30000
-- takeScreenshot: phone-06-confirmed
+- takeScreenshot: phone-06-booked
 - tapOn:
-    id: "move-booking"
+    id: "see-visit"
 - extendedWaitUntil:
     visible:
-      text: "Move to when?"
-    timeout: 20000
+      id: "visit-move"
+    timeout: 30000
+- tapOn:
+    id: "visit-move"
 - extendedWaitUntil:
     visible:
-      id: "taken-.*"
+      id: "slot-.*"
     timeout: 30000
 - takeScreenshot: phone-07-move

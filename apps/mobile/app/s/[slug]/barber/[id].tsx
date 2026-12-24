@@ -1,94 +1,65 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { DateTime } from "luxon";
 import { View } from "react-native";
-import { useSalon, useStaffProfile } from "../../../../src/api/hooks";
+import { useNextFree } from "../../../../src/api/customer";
+import { useStaffProfile } from "../../../../src/api/hooks";
+import { goBack, useShop, Wait } from "../../../../src/customer/bits";
 import { useDraft } from "../../../../src/state/draft";
-import { money } from "../../../../src/state/time";
-import { useTheme } from "../../../../src/theme/ThemeProvider";
-import { SPACE } from "../../../../src/theme/tokens";
-import { BackLink, Body, Button, Display, ErrorNote, Hairline, Mono, Note, Rise, Screen, Section, Skeleton } from "../../../../src/ui/kit";
-import { LineAvatar, TickMeter } from "../../../../src/ui/marks";
+import { Body, Button, Display, Hairline, Initial, Note, Num, RateMark, Screen, Section, SheetRow, TopBar } from "../../../../src/ui/kit";
 
 export default function BarberProfile() {
-  const { slug, id } = useLocalSearchParams<{ slug: string; id: string }>();
-  const t = useTheme();
-  const salon = useSalon(slug).data!;
+  const { slug, salon, zone, f, w, openWeekdays } = useShop();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const q = useStaffProfile(slug, id);
-  const { update, reset } = useDraft();
+  const { reset, update } = useDraft();
   const p = q.data;
-  const book = () => {
+  const first = p?.services.find((s) => s.kind === "main");
+  const next = useNextFree(slug, zone, openWeekdays, { serviceIds: first ? [first.id] : [], staff: id, place: "salon" }).data?.chairs[0];
+  const m = (n: number) => f.money(n, salon.currency);
+  const book = (serviceIds: string[] = [], place: "salon" | "home" = "salon") => {
     reset();
-    update({ staff: id });
+    update({ staff: id, serviceIds, place });
     router.push(`/s/${slug}/book`);
   };
   return (
-    <Screen footer={p ? <Button label={`Book ${p.name}`} onPress={book} testID="book-barber" /> : undefined}>
-      <BackLink onPress={() => (router.canGoBack() ? router.back() : router.replace(`/s/${slug}`))} />
-      {q.isPending && <Skeleton rows={4} />}
-      <ErrorNote error={q.error} />
-      {p && (
-        <Rise>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE(2) }}>
-            <LineAvatar id={p.id} name={p.name} size={88} />
-            <View style={{ flex: 1, gap: SPACE(0.5) }}>
-              <Display size={40} testID="profile-name">{p.name}</Display>
-              <Body tone="muted">
-                {salon.name}
-                {p.homeVisits ? " · visits homes" : ""}
-              </Body>
+    <Screen header={<TopBar onBack={goBack(`/s/${slug}`)} />} footer={p ? <Button label={w.bookWho(p.name)} right={next ? `${f.clock(next.start)} ${f.dayShort(next.start)}` : undefined} onPress={() => book()} testID="book-barber" /> : undefined}>
+      <Wait q={q} rows={6}>
+        {(b) => (
+          <>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+              <Initial name={b.name} size={104} on />
+              <View style={{ flex: 1, gap: 4 }}><Display size={42} testID="profile-name">{b.name}</Display>{!!b.bio && <Body size={15} tone="muted">{f.iso(b.bio)}</Body>}</View>
             </View>
-          </View>
-          {p.bio ? <Body>{p.bio}</Body> : null}
-
-          <Section title={p.rating ? `Ratings from ${p.rating.count} visits` : "Ratings"}>
-            {p.rating ? (
-              ([["Cut", p.rating.cut], ["Beard", p.rating.beard], ["Service", p.rating.service]] as const).map(([label, v]) =>
-                v === null ? null : (
-                  <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: SPACE(2) }}>
-                    <Body style={{ width: 64 }}>{label}</Body>
-                    <TickMeter value={v} />
-                    <Mono>{v.toFixed(1)}</Mono>
-                  </View>
-                ),
-              )
-            ) : (
-              <Note>Ratings show after five reviews. {p.reviewCount ? `${p.reviewCount} so far.` : ""}</Note>
-            )}
-          </Section>
-
-          <Section title="Prices">
-            {p.services.map((s) => (
-              <View key={s.id} style={{ flexDirection: "row", alignItems: "baseline", gap: SPACE(1) }}>
-                <Body weight="medium">{s.name}</Body>
-                <View style={{ flex: 1, borderBottomWidth: 1, borderBottomColor: t.line, borderStyle: "dotted", marginBottom: 4 }} />
-                <Mono size={13} tone="muted">{s.durationMin} min</Mono>
-                <Mono>{money(s.priceMinor, salon.currency)}</Mono>
+            {b.rating ? (
+              <View style={{ gap: 12 }}>
+                {([[w.cut, b.rating.cut], [w.beard, b.rating.beard], [w.service, b.rating.service]] as const).map(([label, v]) => v === null ? null : (
+                  <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><Body weight="semi" style={{ flex: 1 }}>{label}</Body><RateMark value={v} /><Num size={24} style={{ minWidth: 40, textAlign: "right" }}>{v.toFixed(1)}</Num></View>
+                ))}
+                <Body size={15} tone="muted">{w.fromVisits(b.rating.count)}</Body>
               </View>
-            ))}
-            {p.homeVisits && (
-              <Note>
-                At home: {p.services.filter((s) => s.homePriceMinor !== null && s.kind === "main").slice(0, 2).map((s) => `${s.name} ${money(s.homePriceMinor!, salon.currency)}`).join(", ")}
-                {p.homeVisits.calloutFeeMinor ? `, plus a ${money(p.homeVisits.calloutFeeMinor, salon.currency)} call-out fee` : ""}. Within {p.homeVisits.radiusKm} km.
-              </Note>
-            )}
-          </Section>
-
-          {p.reviews.length > 0 && (
-            <Section title="What customers said">
-              {p.reviews.map((r, i) => (
-                <View key={i} style={{ gap: SPACE(0.5) }}>
-                  {i > 0 && <Hairline style={{ marginBottom: SPACE(1) }} />}
-                  <Body>{r.comment}</Body>
-                  <Body size={13} tone="muted">
-                    {r.by} · {DateTime.fromISO(r.at).toFormat("d LLL")} · service {r.ratingService} of 5
-                  </Body>
-                  {r.reply && <Body size={13} tone="muted">{p.name} replied: {r.reply}</Body>}
-                </View>
-              ))}
+            ) : <Body size={15} tone="muted">{w.ratingsLater(b.reviewCount)}</Body>}
+            <Section title={w.prices}>
+              <View>{b.services.map((s, i) => <SheetRow key={s.id} first={i === 0} minHeight={52} left={String(s.durationMin)} title={s.name} sub={w.minutes(s.durationMin)} right={m(s.priceMinor)} onPress={() => book([s.id])} testID={`profile-service-${s.id}`} />)}</View>
             </Section>
-          )}
-        </Rise>
-      )}
+            {b.homeVisits && (
+              <View style={{ gap: 10 }}>
+                <Note>{w.homeWithin(b.homeVisits.radiusKm, m(b.homeVisits.calloutFeeMinor))}</Note>
+                <Button kind="line" label={w.atMyPlace} onPress={() => book([], "home")} testID="book-barber-home" />
+              </View>
+            )}
+            {b.reviews.length > 0 && (
+              <Section title={w.lastReviews} gap={14}>
+                {b.reviews.map((r, i) => (
+                  <View key={i} style={{ gap: 4 }}>
+                    {i > 0 && <Hairline style={{ marginBottom: 10 }} />}
+                    <Body>{f.iso(r.comment)}</Body><Body size={14} tone="muted">{f.list(r.by, f.dayMonth(r.at))}</Body>
+                    {!!r.reply && <Body size={14} tone="muted">{`${w.replied(b.name)}: ${f.iso(r.reply)}`}</Body>}
+                  </View>
+                ))}
+              </Section>
+            )}
+          </>
+        )}
+      </Wait>
     </Screen>
   );
 }

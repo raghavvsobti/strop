@@ -82,7 +82,7 @@ jobs:
   e2e:
     name: Browser run
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16

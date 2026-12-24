@@ -6,7 +6,7 @@ import { buildServer } from "../src/server.js";
 
 export const pool = createPool(process.env.DATABASE_URL);
 /** Superuser connection, for test checks that look past row level security. */
-export const admin = new pg.Pool({ connectionString: process.env.TEST_DB_ADMIN!.replace(/\/postgres(\?|$)/, "/strop_test$1") });
+export const admin = new pg.Pool({ connectionString: process.env.TEST_DB_ADMIN!.replace(/\/postgres(\?|$)/, `/${process.env.TEST_DB_NAME}$1`) });
 export const app = buildServer(pool);
 export { DEMO };
 

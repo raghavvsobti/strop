@@ -1,4 +1,4 @@
-import { DEFAULT_LIMITS, type PlanLimits, type SlotRules } from "@strop/domain";
+import { DEFAULT_LIMITS, type Grant, type PlanLimits, type Role, type SlotRules } from "@strop/domain";
 import type pg from "pg";
 import { type Db, one } from "./db.js";
 import { forbidden, notFound, unauthorized } from "./errors.js";
@@ -11,11 +11,13 @@ export interface Tenant {
   currency: string;
   theme: Record<string, unknown>;
   slotRules: SlotRules;
+  cashFloatMinor: number;
+  tax: { label: string; bps: number; number: string };
+  queueOpen: boolean;
   limits: PlanLimits;
 }
 
-export type Role = "owner" | "admin" | "barber";
-export type Grant = "reports" | "policies" | "team" | "evaluation";
+export type { Grant, Role };
 
 export interface Access {
   userId: string | null;
@@ -28,7 +30,7 @@ export interface Access {
 /** Tenant lookup by slug. The tenant table holds no customer data and is outside row level security. */
 export async function loadTenant(pool: pg.Pool, slug: string): Promise<Tenant> {
   const r = await pool.query(
-    `SELECT t.id, t.kind, t.name, t.slug::text, t.currency, t.theme, t.slot_rules, p.limits
+    `SELECT t.id, t.kind, t.name, t.slug::text, t.currency, t.theme, t.slot_rules, t.cash_float_minor, t.tax, t.queue_open, p.limits
        FROM tenant t LEFT JOIN plan p ON p.id = t.plan_id
       WHERE t.slug = $1 AND t.status = 'active'`,
     [slug],
@@ -43,6 +45,9 @@ export async function loadTenant(pool: pg.Pool, slug: string): Promise<Tenant> {
     currency: row.currency.trim(),
     theme: row.theme,
     slotRules: row.slot_rules,
+    cashFloatMinor: row.cash_float_minor,
+    tax: row.tax,
+    queueOpen: row.queue_open,
     limits: { ...DEFAULT_LIMITS, ...(row.limits ?? {}) },
   };
 }
@@ -76,10 +81,35 @@ export function isManager(a: Access): boolean {
   return a.role === "owner" || a.role === "admin";
 }
 
-/** Managers act on any barber; a barber acts only on his own bookings. */
+/** Anyone who runs the shop floor: owner, admin or front desk. Not enough on its own for money reports or settings. */
+export function isShopSide(a: Access): boolean {
+  return a.role === "owner" || a.role === "admin" || a.role === "desk";
+}
+
+export function requireShopSide(a: Access): void {
+  requireUser(a);
+  if (!isShopSide(a)) throw forbidden();
+}
+
+export function hasGrant(a: Access, grant: Grant): boolean {
+  return a.role === "owner" || ((a.role === "admin" || a.role === "desk") && !!a.grants[grant]);
+}
+
+/** Owner, or an admin or front desk person the owner gave this to. */
+export function requireGrant(a: Access, grant: Grant): void {
+  requireUser(a);
+  if (!hasGrant(a, grant)) throw forbidden();
+}
+
+export function requireOwner(a: Access): void {
+  requireUser(a);
+  if (a.role !== "owner") throw forbidden();
+}
+
+/** The shop floor acts on any barber; a barber acts only on his own bookings. */
 export function requireStaffFor(a: Access, staffId: string): void {
   requireUser(a);
-  if (isManager(a)) return;
+  if (isShopSide(a)) return;
   if (a.role === "barber" || a.staffId) {
     if (a.staffId === staffId) return;
   }

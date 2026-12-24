@@ -1,105 +1,97 @@
-import { Redirect, router } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
-import { View } from "react-native";
-import { SERVER_SETTING, server, tokens } from "../src/api/client";
+import { type Href, Redirect, router } from "expo-router";
+import { useEffect } from "react";
+import { Pressable, View } from "react-native";
+import { isNotFound, leave, useSalonMaybe } from "../src/api/account";
 import { useMe, useSignedIn } from "../src/api/hooks";
-import { ThemeProvider } from "../src/theme/ThemeProvider";
-import { SPACE, THEMES } from "../src/theme/tokens";
-import { Body, Button, Choice, Display, ErrorNote, Field, Hairline, Note, Screen, Section } from "../src/ui/kit";
-import { LineField } from "../src/ui/LineField";
+import { forgetSalon, useDevice } from "../src/account/device";
+import { signInPath } from "../src/account/path";
+import { go, LanguageSwitch, Logo, ServerSetting, Splash, Split, startAt, useWide } from "../src/account/parts";
+import { useSay } from "../src/account/say";
+import { homeFor } from "../src/nav";
+import { useTheme } from "../src/theme/ThemeProvider";
+import { Body, Button, Display, ErrorNote, Icon, LinkText, Screen } from "../src/ui/kit";
 
 /** Dedicated white label builds set EXPO_PUBLIC_TENANT and open straight into that salon. */
-const FIXED_TENANT = process.env.EXPO_PUBLIC_TENANT;
+const FIXED_TENANT = process.env.EXPO_PUBLIC_TENANT || null;
 
-const ROLE_HOME = { owner: "admin", admin: "admin", barber: "staff" } as const;
-
+/** The first screen decides: a workplace, the last salon, or Welcome. */
 export default function Entry() {
-  if (FIXED_TENANT) return <Redirect href={`/s/${FIXED_TENANT}`} />;
-  return (
-    <ThemeProvider theme={THEMES.ink}>
-      <Start />
-    </ThemeProvider>
-  );
-}
-
-function Start() {
-  const [code, setCode] = useState("");
+  const device = useDevice();
   const signedIn = useSignedIn();
   const me = useMe();
-  const go = () => {
-    const slug = code.trim().toLowerCase();
-    if (slug) router.push(`/s/${slug}`);
-  };
+  const wide = useWide();
+  const L = useSay();
+
+  const jobs = me.data?.memberships ?? [];
+  const wantsWork = signedIn && device?.place !== "personal";
+  const job = !me.data || !wantsWork ? null
+    : FIXED_TENANT ? jobs.find((m) => m.slug === FIXED_TENANT) ?? null
+      : jobs.find((m) => m.slug === device?.place) ?? (jobs.length === 1 ? jobs[0]! : null);
+  const slug = FIXED_TENANT ?? device?.salons[0]?.slug ?? null;
+  const customer = !!device && (!signedIn || (!!me.data && !job && (jobs.length === 0 || device.place === "personal" || !!FIXED_TENANT)));
+  // Make sure the salon is still there, or its Back button would lead to itself for ever.
+  const salon = useSalonMaybe(customer ? slug : null);
+  const gone = !FIXED_TENANT && isNotFound(salon.error);
+  useEffect(() => { if (gone && slug) void forgetSalon(slug); }, [gone, slug]);
+
+  if (!device) return <Splash />;
+  if (signedIn && !me.data) {
+    if (!me.error) return <Splash />;
+    return <Trouble error={me.error} busy={me.isFetching} onRetry={() => { void me.refetch(); }} other={{ label: L("Sign out", "تسجيل الخروج"), onPress: () => { void leave(() => startAt("/signed-out")); } }} />;
+  }
+  if (job) return <Redirect href={homeFor(job.slug, job.role, wide) as Href} />;
+  if (!customer) return <Redirect href="/choose" />;
+  if (signedIn && !jobs.length && me.data?.user.platformOwner && !slug) return <Redirect href={"/platform" as Href} />;
+  if (slug && !gone) {
+    if (salon.data) return <Redirect href={`/s/${slug}` as Href} />;
+    if (salon.error) return <Trouble error={salon.error} busy={salon.isFetching} onRetry={() => { void salon.refetch(); }} other={FIXED_TENANT ? undefined : { label: L("Find another salon", "ابحث عن صالون آخر"), onPress: () => go("/find") }} />;
+    return <Splash />;
+  }
+  return <Welcome name={me.data?.user.name} signedIn={signedIn} />;
+}
+
+function Trouble({ error, busy, onRetry, other }: { error: unknown; busy: boolean; onRetry: () => void; other?: { label: string; onPress: () => void } }) {
+  const L = useSay();
   return (
-    <Screen>
-      <LineField height={160} parting={{ x: 0.7, y: 0.55 }} drift />
-      <Display size={48}>Strop</Display>
-      <Body tone="muted">Book your barber, or run your chair.</Body>
-      <Field label="Salon code" value={code} onChangeText={setCode} placeholder="halden" autoCapitalize="none" autoCorrect={false} onSubmitEditing={go} testID="salon-code" />
-      <Button label="Open salon" onPress={go} disabled={!code.trim()} testID="open-salon" />
-      <Note>Your salon's code is on its booking link, for example strop.app/halden.</Note>
-      <Hairline />
-      {signedIn ? (
-        <Section title="Your accounts" action={<Body tone="accent" onPress={() => tokens.set(null, null)} accessibilityRole="button">Sign out</Body>}>
-          {me.data?.memberships.length === 0 && <Note>You have no staff accounts. Open a salon to book.</Note>}
-          {me.data?.memberships.map((m) => (
-            <Choice key={m.slug} selected={false} label={`${m.name}, ${m.role}`} onPress={() => router.push(`/s/${m.slug}/${ROLE_HOME[m.role]}`)} testID={`account-${m.slug}`}>
-              <View style={{ flex: 1 }}>
-                <Body weight="semi">{m.name}</Body>
-                <Body size={13} tone="muted">
-                  {m.kind === "solo" ? "Master barber" : m.role === "barber" ? "Barber" : m.role === "owner" ? "Owner" : "Admin"}
-                </Body>
-              </View>
-              <Body tone="accent">Open</Body>
-            </Choice>
-          ))}
-        </Section>
-      ) : (
-        <View style={{ gap: SPACE(1) }}>
-          <Body weight="medium">Work at a salon?</Body>
-          <Button kind="secondary" label="Staff sign in" onPress={() => router.push("/sign-in?next=/")} testID="staff-sign-in" />
-        </View>
-      )}
-      {SERVER_SETTING && <ServerSetting />}
+    <Screen header={<View style={{ paddingTop: 16 }}><Logo /></View>} footer={<><Button label={L("Try again", "حاول مرة أخرى")} busy={busy} onPress={onRetry} testID="start-retry" />{other && <Button kind="line" {...other} />}</>}>
+      <View style={{ flex: 1, justifyContent: "center", gap: 16 }}>
+        <Display size={36}>{L("Can't open it now", "تعذر الفتح الآن")}</Display>
+        <ErrorNote error={error} />
+        <ServerSetting />
+      </View>
     </Screen>
   );
 }
 
-/** Test builds only: which backend this app talks to. */
-function ServerSetting() {
-  const current = useSyncExternalStore(server.subscribe, server.get, server.get);
-  const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(current);
-  const [error, setError] = useState<unknown>(null);
+function Welcome({ name, signedIn }: { name?: string; signedIn: boolean }) {
+  const t = useTheme();
+  const L = useSay();
+  const rows = [
+    { testID: "welcome-book", title: L("Book a visit", "احجز زيارة"), sub: L("Find your salon by its code or link", "ابحث عن صالونك بالرمز أو الرابط"), to: "/find" },
+    { testID: "staff-sign-in", title: L("I work at a salon", "أعمل في صالون"), sub: L("See your chair and your earnings", "اطلع على كرسيك وأرباحك"), to: signedIn ? "/choose?go=1" : signInPath("/choose?go=1") },
+    { testID: "welcome-open", title: L("Open a salon", "افتح صالونًا"), sub: L("Set up a team or a solo chair", "جهز فريقًا أو كرسيًا واحدًا"), to: "/open" },
+  ];
   return (
-    <View style={{ gap: SPACE(1) }}>
-      <Hairline />
-      <Body size={13} tone="muted">Test build · server {current}</Body>
-      {open ? (
-        <>
-          <Field label="Server address" value={value} onChangeText={setValue} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://strop-api.onrender.com" testID="server-url" />
-          <ErrorNote error={error} />
-          <Button
-            kind="secondary"
-            label="Use this server"
-            testID="server-save"
-            onPress={async () => {
-              try {
-                await server.set(value);
-                qc.clear();
-                setOpen(false);
-                setError(null);
-              } catch (e) {
-                setError(e);
-              }
-            }}
-          />
-        </>
-      ) : (
-        <Body tone="accent" accessibilityRole="button" onPress={() => setOpen(true)} testID="server-change">Change server</Body>
-      )}
-    </View>
+    <Split header={<WelcomeTop />}>
+      <View style={{ flexGrow: 1, justifyContent: "flex-end" }}>
+        <Display size={52} testID="welcome" style={{ paddingBottom: 24 }}>{L("Book a chair.\nOr run one.", "احجز كرسيًا.\nأو أدر واحدًا.")}</Display>
+        <View style={{ borderTopWidth: 2, borderColor: t.ink }}>
+          {rows.map((r, i) => (
+            <Pressable key={r.testID} testID={r.testID} accessibilityRole="button" accessibilityLabel={`${r.title}, ${r.sub}`} onPress={() => go(r.to)}
+              style={({ pressed }) => ({ minHeight: 85, paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16, borderTopWidth: i ? 1 : 0, borderColor: t.line, backgroundColor: pressed ? t.surface : "transparent" })}>
+              <View style={{ flex: 1 }}><Body size={20} weight="semi" style={{ lineHeight: 26 }}>{r.title}</Body><Body size={15} tone="muted">{r.sub}</Body></View>
+              <Icon name="next" size={20} color={t.accent} weight={2.2} />
+            </Pressable>
+          ))}
+        </View>
+        {signedIn && <LinkText testID="welcome-account" label={name ? L(`Signed in as ${name}`, `مسجل الدخول باسم ${name}`) : L("Your account", "حسابك")} onPress={() => router.push("/account" as Href)} />}
+        <ServerSetting />
+      </View>
+    </Split>
   );
+}
+
+function WelcomeTop() {
+  const wide = useWide();
+  return <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: wide ? 0 : 16 }}>{wide ? <View /> : <Logo />}<LanguageSwitch /></View>;
 }

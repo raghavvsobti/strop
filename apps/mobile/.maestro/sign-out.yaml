@@ -1,8 +1,32 @@
-appId: app.strop.mobile
+appId: app.closeout.mobile
 name: Start signed out (an iPhone keeps keychain sign-ins even after app data is cleared)
 ---
+- extendedWaitUntil:
+    visible:
+      id: "welcome|tab-account"
+    timeout: 60000
 - runFlow:
     when:
-      visible: "Sign out"
+      visible:
+        id: "welcome-account|tab-account"
     commands:
-      - tapOn: "Sign out"
+      - tapOn:
+          id: "welcome-account|tab-account"
+      - scrollUntilVisible:
+          element:
+            id: "sign-out"
+          direction: DOWN
+      - tapOn:
+          id: "sign-out"
+      - extendedWaitUntil:
+          visible:
+            id: "sign-out-confirm"
+          timeout: 20000
+      - tapOn:
+          id: "sign-out-confirm"
+      - extendedWaitUntil:
+          visible:
+            id: "signed-out"
+          timeout: 20000
+      - stopApp
+      - launchApp

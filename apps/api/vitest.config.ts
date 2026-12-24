@@ -15,13 +15,16 @@ function withUser(url: string, user: string, password: string, db: string): stri
   return u.toString();
 }
 
+/** Set TEST_DB_NAME to run suites side by side without sharing a database. */
+const dbName = process.env.TEST_DB_NAME ?? "strop_test";
 export const TEST_APP_PASSWORD = "test-app-password-123";
 
 const testEnv = {
   NODE_ENV: "test",
+  TEST_DB_NAME: dbName,
   TEST_DB_ADMIN: admin,
-  DATABASE_OWNER_URL: withUser(admin, "strop_owner", "test-owner-password", "strop_test"),
-  DATABASE_URL: withUser(admin, "strop_app", TEST_APP_PASSWORD, "strop_test"),
+  DATABASE_OWNER_URL: withUser(admin, "strop_owner", "test-owner-password", dbName),
+  DATABASE_URL: withUser(admin, "strop_app", TEST_APP_PASSWORD, dbName),
   DATABASE_APP_PASSWORD: TEST_APP_PASSWORD,
   JWT_SECRET: "test-secret-test-secret-test-secret-1234",
 };
@@ -31,6 +34,7 @@ Object.assign(process.env, testEnv);
 export default defineConfig({
   test: {
     globalSetup: ["./test/global-setup.ts"],
+    setupFiles: ["./test/own-db.ts"],
     fileParallelism: false,
     testTimeout: 20_000,
     hookTimeout: 60_000,

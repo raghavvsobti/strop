@@ -1,14 +1,15 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import type { ChairAction } from "@strop/domain";
-import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyReply } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
-import { refresh, startOtp, userFromAuthHeader, verifyOtp } from "./auth.js";
 import { config } from "./config.js";
-import { type Access, loadAccess, loadTenant, type Tenant } from "./context.js";
-import { type Db, withTx } from "./db.js";
-import { AppError, badRequest, fromPg } from "./errors.js";
+import { AppError, fromPg } from "./errors.js";
+import { makeScoped, parse, type RouteContext, SlugId } from "./http.js";
+import { accountRoutes } from "./routes/account.js";
+import { moneyRoutes } from "./routes/money.js";
+import { peopleRoutes } from "./routes/people.js";
 import { calendar, getPolicies, incomeReport, ledger, setPolicy, setTheme } from "./services/admin.js";
 import { availability } from "./services/availability.js";
 import { addBarber, addService, earnings, evaluation, listAllServices, listTeam, staffProfile, updateBarber, updateService } from "./services/manage.js";
@@ -25,17 +26,6 @@ import {
 } from "./services/booking.js";
 import { loadServices, loadStaff, mainBranch, offeredByStaff, openingHours, effectivePolicy } from "./services/catalog.js";
 
-function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
-  const r = schema.safeParse(value);
-  if (!r.success) {
-    const issue = r.error.issues[0];
-    throw badRequest("invalid_request", `${issue?.path.join(".") || "request"}: ${issue?.message ?? "invalid"}`, r.error.issues);
-  }
-  return r.data;
-}
-
-const Slug = z.object({ slug: z.string().min(2).max(41) });
-const SlugId = Slug.extend({ id: z.string().uuid() });
 const Address = z.object({
   line1: z.string().min(3).max(200),
   city: z.string().max(100).optional(),
@@ -44,10 +34,13 @@ const Address = z.object({
   notes: z.string().max(500).optional(),
 });
 
-export function buildServer(pool: pg.Pool) {
+/** `limits`: enforce the per-address limits as in production. Development keeps them wide, tests switch them on to check them. */
+export function buildServer(pool: pg.Pool, opts: { limits?: boolean } = {}) {
+  const limits = opts.limits ?? config.isProd;
   const app = Fastify({
     logger: config.env === "test" ? false : { level: config.isProd ? "info" : "warn" },
-    trustProxy: true,
+    // Only behind the host's proxy. Elsewhere x-forwarded-for is whatever the caller writes.
+    trustProxy: config.isProd,
   });
   app.register(cors, {
     origin: config.corsOrigins.includes("*") ? true : config.corsOrigins,
@@ -56,7 +49,13 @@ export function buildServer(pool: pg.Pool) {
     allowedHeaders: ["content-type", "authorization"],
     maxAge: 600,
   });
-  app.register(rateLimit, { max: 600, timeWindow: "1 minute", allowList: config.env === "test" ? () => true : undefined });
+  app.register(rateLimit, {
+    max: 600,
+    timeWindow: "1 minute",
+    allowList: limits ? undefined : () => true,
+    // On Render every request passes Cloudflare, which sets this header itself. The first x-forwarded-for entry can be forged.
+    keyGenerator: (req) => (process.env.RENDER && typeof req.headers["cf-connecting-ip"] === "string" ? req.headers["cf-connecting-ip"] : req.ip),
+  });
 
   app.setErrorHandler((err, req, reply) => {
     const mapped = err instanceof AppError ? err : fromPg(err);
@@ -71,14 +70,11 @@ export function buildServer(pool: pg.Pool) {
     return reply.status(500).send({ status: 500, code: "server_error", title: "Something went wrong on our side" });
   });
 
-  /** Run a tenant-scoped handler: tenant from slug, user from token, access from membership. */
-  async function scoped<T>(req: FastifyRequest, fn: (db: Db, tenant: Tenant, access: Access) => Promise<T>): Promise<T> {
-    const { slug } = parse(Slug, req.params);
-    const tenant = await loadTenant(pool, slug);
-    const userId = await userFromAuthHeader(req.headers.authorization);
-    return withTx(pool, { tenantId: tenant.id, userId }, async (db) => fn(db, tenant, await loadAccess(db, userId)));
-  }
+  const scoped = makeScoped(pool);
+  const ctx: RouteContext = { app, pool, scoped };
 
+  // Inside after(): the limiter hooks into each route as it is added, so it must be loaded first.
+  app.after(() => {
   app.get("/health", async (_req, reply) => {
     try {
       await pool.query("SELECT 1");
@@ -86,34 +82,6 @@ export function buildServer(pool: pg.Pool) {
     } catch {
       return reply.status(503).send({ ok: false, version: config.version, problem: "database" });
     }
-  });
-
-  // ------------------------------------------------------------ auth
-
-  app.post("/v1/auth/otp/start", { config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } }, async (req) => {
-    const body = parse(z.object({ phone: z.string() }), req.body);
-    return startOtp(pool, body.phone);
-  });
-  app.post("/v1/auth/otp/verify", async (req) => {
-    const body = parse(z.object({ phone: z.string(), code: z.string().regex(/^\d{6}$/), name: z.string().max(80).optional() }), req.body);
-    return verifyOtp(pool, body.phone, body.code, body.name);
-  });
-  app.post("/v1/auth/refresh", async (req) => {
-    const body = parse(z.object({ refreshToken: z.string().min(20) }), req.body);
-    return refresh(pool, body.refreshToken);
-  });
-  app.get("/v1/me", async (req) => {
-    const userId = await userFromAuthHeader(req.headers.authorization);
-    if (!userId) throw new AppError(401, "unauthorized", "Sign in first");
-    const u = await pool.query("SELECT id, name, phone FROM app_user WHERE id = $1", [userId]);
-    // Memberships span tenants: read through a definer-free join on the global user only.
-    const m = await pool.query(
-      `SELECT t.slug::text AS slug, t.name, t.kind, ml.role
-         FROM membership_lookup($1) ml JOIN tenant t ON t.id = ml.tenant_id AND t.status = 'active'
-        ORDER BY t.name`,
-      [userId],
-    );
-    return { user: u.rows[0], memberships: m.rows };
   });
 
   // ------------------------------------------------------------ public salon
@@ -128,7 +96,7 @@ export function buildServer(pool: pg.Pool) {
         kind: tenant.kind,
         currency: tenant.currency,
         theme: tenant.theme,
-        branch: { name: branch.name, address: branch.address, timezone: branch.timezone },
+        branch: { name: branch.name, address: branch.address, timezone: branch.timezone, phone: branch.phone },
         openingHours: await openingHours(db, branch.id),
         cancellation: {
           salonCutoffHours: policy["safety.salonCancelCutoffHours"],
@@ -267,7 +235,8 @@ export function buildServer(pool: pg.Pool) {
     const { action } = req.params as { action: string };
     const mapped = actions[action];
     if (!mapped) return reply.status(404).send({ status: 404, code: "not_found", title: "Unknown action" });
-    return scoped(req, (db, t, a) => chairAction(db, t, a, parse(SlugId, req.params).id, mapped));
+    const body = mapped === "no_show" ? parse(z.object({ waiveFee: z.literal(true).optional() }).nullish(), req.body) : null;
+    return scoped(req, (db, t, a) => chairAction(db, t, a, parse(SlugId, req.params).id, mapped, { waiveFee: body?.waiveFee }));
   });
 
   app.post("/v1/salons/:slug/appointments/:id/payments", async (req, reply) => {
@@ -314,7 +283,7 @@ export function buildServer(pool: pg.Pool) {
   });
   app.get("/v1/salons/:slug/ledger", async (req) => scoped(req, (db, _t, a) => ledger(db, a)));
   app.put("/v1/salons/:slug/theme", async (req) => {
-    const body = parse(z.object({ base: z.string(), accent: z.string().optional() }), req.body);
+    const body = parse(z.object({ base: z.string(), accent: z.string().optional(), layout: z.string().optional() }), req.body);
     return scoped(req, (db, t, a) => setTheme(db, t, a, body));
   });
 
@@ -377,6 +346,11 @@ export function buildServer(pool: pg.Pool) {
   app.patch("/v1/salons/:slug/manage/services/:id", async (req) => {
     const body = parse(ServiceBody.partial().extend({ active: z.boolean().optional() }), req.body);
     return scoped(req, (db, _t, a) => updateService(db, a, (req.params as { id: string }).id, body));
+  });
+
+  accountRoutes(ctx);
+  peopleRoutes(ctx);
+  moneyRoutes(ctx);
   });
 
   return app;

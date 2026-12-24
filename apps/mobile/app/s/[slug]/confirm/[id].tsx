@@ -1,98 +1,91 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
-import { api, type Appointment } from "../../../../src/api/client";
-import { salonPath, useAppointment, useSalon } from "../../../../src/api/hooks";
+import { ApiError } from "../../../../src/api/client";
+import { releaseHold, useConfirm, useRefreshBookings, useVisit } from "../../../../src/api/customer";
+import { useMyAppointments } from "../../../../src/api/hooks";
+import { BigTime, cancelRules, ErrorLine, finish, mmss, useSecondsLeft, useShop, Wait } from "../../../../src/customer/bits";
 import { useDraft } from "../../../../src/state/draft";
-import { clock, dayLabel, meridiem, money } from "../../../../src/state/time";
-import { SPACE } from "../../../../src/theme/tokens";
-import { Body, Button, Display, ErrorNote, Hairline, Loading, Mono, Note, Screen } from "../../../../src/ui/kit";
+import { Body, Button, Display, Initial, LinkText, Screen, SheetRow, TopBar, TotalLine } from "../../../../src/ui/kit";
 
-function useCountdown(until: string | null) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!until) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [until]);
-  if (!until) return null;
-  const left = Math.max(0, Math.floor((Date.parse(until) - now) / 1000));
-  return { left, text: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` };
-}
-
+/** The held time, its price and the salon's rules, before anything is booked. */
 export default function ConfirmBooking() {
-  const { slug, id } = useLocalSearchParams<{ slug: string; id: string }>();
-  const salon = useSalon(slug).data!;
-  const zone = salon.branch.timezone;
-  const appt = useAppointment(slug, id);
-  const qc = useQueryClient();
-  const { reset } = useDraft();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const timer = useCountdown(appt.data?.holdExpiresAt ?? null);
+  const { slug, salon, f, w } = useShop();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const q = useVisit(slug, id);
+  const mine = useMyAppointments(slug);
+  const confirm = useConfirm(slug);
+  const refresh = useRefreshBookings(slug);
+  const { update } = useDraft();
+  const left = useSecondsLeft(q.data?.holdExpiresAt);
+  const [leaving, setLeaving] = useState(false);
 
-  if (!appt.data) return <Screen><Loading /><ErrorNote error={appt.error} /></Screen>;
-  const a = appt.data;
-  const expired = timer !== null && timer.left === 0;
-  const cutoff = a.place === "home" ? salon.cancellation.homeCutoffHours : salon.cancellation.salonCutoffHours;
+  const a = q.data;
+  // A family booking is held as one. Show everybody in it.
+  const all = a?.groupId ? [a, ...(mine.data ?? []).filter((x) => x.groupId === a.groupId && x.id !== a.id && x.status === a.status)].sort((x, y) => x.start.localeCompare(y.start)) : a ? [a] : [];
+  const over = a?.status === "expired" || (a?.status === "held" && left === 0) || (confirm.error instanceof ApiError && confirm.error.code === "hold_expired");
 
-  const confirm = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const done = await api<Appointment>(`${salonPath(slug)}/appointments/${id}/confirm`, { method: "POST", body: {} });
-      qc.setQueryData(["appt", slug, id], done);
-      qc.invalidateQueries({ queryKey: ["mine", slug] });
-      qc.invalidateQueries({ queryKey: ["availability", slug] });
-      reset();
-      router.dismissAll();
-      router.push(`/s/${slug}/visit/${id}?fresh=1`);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
+  const back = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    if (a?.status === "held" && !over) await releaseHold(slug, all.map((x) => x.id));
+    update({ start: null });
+    refresh();
+    if (a?.groupId) router.replace(`/s/${slug}/group`);
+    else if (router.canGoBack()) router.back();
+    else router.replace(`/s/${slug}/time`);
   };
+  const book = () => confirm.mutate({ id, groupId: a!.groupId }, { onSuccess: () => { update({ start: null, group: null }); finish(slug, `/s/${slug}/visit/${id}?fresh=1`); } });
 
+  if (!a) return <Screen header={<TopBar onBack={() => router.replace(`/s/${slug}`)} />}><Wait q={q} rows={5}>{() => null}</Wait></Screen>;
+  if (over) {
+    return (
+      <Screen header={<TopBar onBack={() => { void back(); }} />}>
+        <View style={{ flex: 1, justifyContent: "center", gap: 16 }}>
+          <BigTime struck>{f.clock(a.start)}</BigTime>
+          <Display testID="hold-over">{w.holdOver}</Display>
+          <Body tone="muted" size={17}>{w.holdOverText(f.clock(a.start))}</Body>
+        </View>
+        <Button label={w.pickAgain} busy={leaving} onPress={() => { void back(); }} testID="hold-pick-again" />
+      </Screen>
+    );
+  }
+  if (a.status !== "held") return <Screen header={<TopBar onBack={() => router.replace(`/s/${slug}`)} />}><Display>{w.alreadyBooked}</Display><Button label={w.seeVisit} onPress={() => router.replace(`/s/${slug}/visit/${id}`)} testID="confirm-see-visit" /></Screen>;
+
+  const total = all.reduce((n, x) => n + x.totalMinor, 0);
+  const end = all.reduce((e, x) => (x.end > e ? x.end : e), a.end);
+  const home = a.place === "home";
+  const start = all[0]!.start;
   return (
-    <Screen>
-      <Display size={34}>Check and confirm</Display>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: SPACE(1) }}>
-        <Mono size={64}>{clock(a.start, zone)}</Mono>
-        <Mono size={20} tone="muted">{meridiem(a.start, zone)}</Mono>
+    <Screen header={<TopBar onBack={() => { void back(); }} />} footer={
+      <>
+        <Button label={all.length > 1 ? w.bookAll(all.length) : home ? w.sendRequest(a.staff.name) : w.bookWith(f.clock(a.start), a.staff.name)} busy={confirm.isPending} disabled={leaving} onPress={book} testID="confirm-book" />
+        {left !== null && <Body size={15} tone="muted" style={{ textAlign: "center", fontVariant: ["tabular-nums"] }} testID="hold-left" accessibilityLabel={w.heldFor(w.minutes(Math.max(1, Math.round(left / 60))))}>{w.heldFor(mmss(left))}</Body>}
+      </>
+    }>
+      <View style={{ gap: 10 }}>
+        <Display>{w.right}</Display>
+        <BigTime testID="confirm-time">{f.clock(start)}</BigTime>
+        <Body testID="confirm-date">{w.doneBy(f.date(start), f.clockM(end))}</Body>
       </View>
-      <Body size={17}>
-        {dayLabel(a.start, zone)} with {a.staff.name}
-        {a.place === "home" ? ", at your address" : `, at ${salon.name}`}
-      </Body>
-      <Hairline />
-      {a.items.map((i) => (
-        <View key={i.serviceId} style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Body>{i.name} · {i.durationMin} min</Body>
-          <Mono>{money(i.priceMinor, a.currency)}</Mono>
-        </View>
-      ))}
-      {a.calloutFeeMinor > 0 && (
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Body>Call-out fee</Body>
-          <Mono>{money(a.calloutFeeMinor, a.currency)}</Mono>
-        </View>
-      )}
-      <Hairline />
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Body weight="semi">Total, paid after the visit</Body>
-        <Mono size={20} testID="confirm-total">{money(a.totalMinor, a.currency)}</Mono>
+      <View>
+        {all.map((x, i) => all.length > 1 ? (
+          <SheetRow key={x.id} first={i === 0} left={f.clock(x.start)} title={x.customer.name} sub={w.withWho(x.items.map((it) => it.name).join(" + "), x.staff.name)} right={f.money(x.totalMinor, x.currency)} />
+        ) : (
+          <View key={x.id}>
+            <SheetRow first left={<Initial name={x.staff.name} />} title={x.staff.name} sub={home ? (x.address?.line1 ?? w.atMyPlace) : salon.name} right={<LinkText label={w.change} onPress={() => { void back(); }} testID="confirm-change" />} />
+            {x.items.map((it) => <SheetRow key={it.serviceId} left={String(it.durationMin)} title={it.name} sub={w.minutes(it.durationMin)} right={f.money(it.priceMinor, x.currency)} />)}
+            {x.calloutFeeMinor > 0 && <SheetRow title={w.callout} right={f.money(x.calloutFeeMinor, x.currency)} />}
+          </View>
+        ))}
       </View>
-      <Note>
-        Free to cancel up to {cutoff} hours before.
-        {a.place === "home" ? ` ${a.staff.name} accepts or declines the visit, and gets your address only after accepting.` : ""}
-      </Note>
-      {timer && !expired && <Note>Held for you for {timer.text}.</Note>}
-      {expired && <Body tone="accent">The hold has run out. Go back and pick the time again.</Body>}
-      <ErrorNote error={error} />
-      <Button label={a.place === "home" ? "Send request" : "Confirm booking"} onPress={confirm} busy={busy} disabled={expired || a.status !== "held"} testID="confirm-booking" />
-      <Button kind="quiet" label="Change time" onPress={() => router.back()} />
+      <View style={{ gap: 8 }}>
+        <TotalLine label={w.payAfter} value={f.money(total, a.currency)} testID="confirm-total" />
+        <Body size={15} tone="muted">{home ? w.atDoor : w.atShop}</Body>
+      </View>
+      <Body size={15} tone="muted" testID="confirm-policy">{cancelRules({ ...a, status: "booked", totalMinor: a.totalMinor }, salon, f).text}</Body>
+      {home && <Body size={15} tone="muted">{`${w.homeAfter(a.staff.name)} ${w.answersIn}`}</Body>}
+      <ErrorLine error={confirm.error} />
     </Screen>
   );
 }

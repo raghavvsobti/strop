@@ -53,3 +53,18 @@ export const STATUS_LABEL: Record<string, string> = {
   expired: "Released",
   declined: "Declined",
 };
+
+/** An instant as an hour of the salon's day: 16.5 is 4:30 in the afternoon. */
+export const hourOf = (iso: string, zone: string) => {
+  const d = inZone(iso, zone);
+  return d.hour + d.minute / 60;
+};
+/** "16:30" as 16.5 */
+export const hourFrom = (hm: string) => {
+  const [h, m] = hm.split(":").map(Number) as [number, number];
+  return h + m / 60;
+};
+/** The local day an instant falls on, "2026-12-17". */
+export const dateIn = (iso: string, zone: string) => inZone(iso, zone).toISODate()!;
+/** Noon of a local day as an instant, safe for formatting that day. */
+export const noonOf = (date: string, zone: string) => DateTime.fromISO(`${date}T12:00`, { zone }).toUTC().toISO()!;
