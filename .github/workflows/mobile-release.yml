@@ -12,9 +12,9 @@ on:
         options: [all, ios, android]
         default: all
       profile:
-        description: preview = test build for your own phones, production = for the stores
+        description: preview = test build for your own phones, production = existing store builds, play = Android AAB (build only)
         type: choice
-        options: [preview, production]
+        options: [preview, production, play]
         default: preview
       submit:
         description: Send production builds to the App Store and Google Play
@@ -43,6 +43,9 @@ jobs:
       - name: Build
         working-directory: apps/mobile
         run: |
+          if [ "${{ inputs.profile }}" = "play" ] && { [ "${{ inputs.platform }}" != "android" ] || [ "${{ inputs.submit }}" = "true" ]; }; then
+            echo "::error::The play profile is Android build-only; choose Android and leave submit disabled."; exit 1
+          fi
           extra=""
           if [ "${{ inputs.submit }}" = "true" ] && [ "${{ inputs.profile }}" = "production" ]; then extra="--auto-submit"; fi
           eas build --platform "${{ inputs.platform }}" --profile "${{ inputs.profile }}" --non-interactive --no-wait $extra

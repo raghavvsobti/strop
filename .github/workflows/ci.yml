@@ -33,6 +33,7 @@ jobs:
       - run: pnpm --filter @strop/domain build
       - run: pnpm -r typecheck
       - run: pnpm --filter @strop/domain test
+      - run: python3 -m unittest discover -s tools/ci -p "test_*.py"
 
   api-tests:
     name: API against PostgreSQL
@@ -102,7 +103,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @strop/domain build
-      - run: pip install playwright==1.63.0 && python -m playwright install --with-deps chromium
+      - run: pip install playwright==1.63.0 Pillow==11.3.0 && python -m playwright install --with-deps chromium
       - run: tools/e2e/run.sh
       - name: Screenshots
         if: always()
@@ -112,10 +113,25 @@ jobs:
         if: failure()
         run: cat /tmp/api.log || true
 
+  deployment-scope:
+    name: Check API deployment scope
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.scope.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: python3 tools/ci/api_deploy_scope.py "$BEFORE" "$AFTER" >> "$GITHUB_OUTPUT"
+
   deploy-api:
     name: Deploy API
-    needs: [checks, api-tests, app-builds, e2e]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, api-tests, app-builds, e2e, deployment-scope]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.deployment-scope.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: production
