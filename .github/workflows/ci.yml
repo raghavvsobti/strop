@@ -102,7 +102,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @strop/domain build
-      - run: pip install playwright==1.63.0 && python -m playwright install --with-deps chromium
+      - run: pip install playwright==1.63.0 Pillow==11.3.0 && python -m playwright install --with-deps chromium
       - run: tools/e2e/run.sh
       - name: Screenshots
         if: always()
