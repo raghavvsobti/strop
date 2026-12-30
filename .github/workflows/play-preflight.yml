@@ -31,7 +31,16 @@ jobs:
         run: |
           curl --fail --silent --show-error --location https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o /tmp/bundletool.jar
           aab=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
-          java -jar /tmp/bundletool.jar dump manifest --bundle="$aab" > /tmp/play-manifest.xml
+          java -jar /tmp/bundletool.jar validate --bundle="$aab"
+          java -jar /tmp/bundletool.jar dump manifest --bundle="$aab" --module=base > /tmp/play-manifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse('/tmp/play-manifest.xml').getroot()
+          assert root.attrib.get('package') == 'app.closeout.mobile', 'Unexpected Android package ID'
+          sdk = root.find('uses-sdk')
+          assert sdk is not None and int(sdk.get('{http://schemas.android.com/apk/res/android}targetSdkVersion', '0')) >= 36, 'Target SDK below 36'
+          print('Package ID and target SDK passed')
+          PY
           if grep -E 'android.permission.(REQUEST_INSTALL_PACKAGES|ACCESS_BACKGROUND_LOCATION|READ_SMS|RECEIVE_SMS|READ_CALL_LOG|MANAGE_EXTERNAL_STORAGE|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' /tmp/play-manifest.xml; then
             echo "::error::Unexpected restricted permission"; exit 1
           fi
