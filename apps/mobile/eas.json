@@ -11,6 +11,14 @@
     "production": {
       "autoIncrement": true,
       "environment": "production"
+    },
+    "play": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "environment": "production",
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {
