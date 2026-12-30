@@ -18,6 +18,9 @@
       "environment": "production",
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "CLOSEOUT_PLAY": "1"
       }
     }
   },
