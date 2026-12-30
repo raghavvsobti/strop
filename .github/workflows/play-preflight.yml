@@ -22,6 +22,7 @@ jobs:
         working-directory: apps/mobile
         env:
           CI: "1"
+          CLOSEOUT_PLAY: "1"
           EXPO_PUBLIC_API_URL: https://api.example.invalid
         run: |
           npx expo prebuild --platform android --clean --no-install
@@ -31,7 +32,7 @@ jobs:
           curl --fail --silent --show-error --location https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o /tmp/bundletool.jar
           aab=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
           java -jar /tmp/bundletool.jar dump manifest --bundle="$aab" > /tmp/play-manifest.xml
-          if grep -E 'android.permission.(REQUEST_INSTALL_PACKAGES|ACCESS_BACKGROUND_LOCATION|READ_SMS|RECEIVE_SMS|READ_CALL_LOG|MANAGE_EXTERNAL_STORAGE)' /tmp/play-manifest.xml; then
+          if grep -E 'android.permission.(REQUEST_INSTALL_PACKAGES|ACCESS_BACKGROUND_LOCATION|READ_SMS|RECEIVE_SMS|READ_CALL_LOG|MANAGE_EXTERNAL_STORAGE|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' /tmp/play-manifest.xml; then
             echo "::error::Unexpected restricted permission"; exit 1
           fi
           java -jar /tmp/bundletool.jar dump config --bundle="$aab" > /tmp/play-bundle-config.txt
